@@ -29,12 +29,12 @@ export const StatCard = ({ title, value, subtitle, icon: Icon }: Props) => {
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
-    minWidth: '47%',
+    flexGrow: 1,
+    flexBasis: '46%',
+    minWidth: '46%',
     backgroundColor: colors.surface,
     padding: 15,
     borderRadius: 15,
-    marginBottom: 12,
   },
   top: {
     flexDirection: 'row',

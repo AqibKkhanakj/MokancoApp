@@ -21,7 +21,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 16,
   },
   title: {
     color: colors.ink,

@@ -1,6 +1,8 @@
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Download, FileText, TrendingDown, TrendingUp } from 'lucide-react-native';
+
+import { AppButton } from '../../../components/AppButton';
 
 import { Invoice } from '../types';
 import { SectionCard } from '../components/SectionCard';
@@ -81,17 +83,18 @@ export const ReportsTab = ({ invoices, totals }: Props) => {
   return (
     <View>
       <View style={styles.headingRow}>
-        <View>
+        <View style={styles.headingCopy}>
           <Text style={styles.heading}>Financial reports</Text>
           <Text style={styles.subtitle}>
             Review your financial performance
           </Text>
         </View>
 
-        <Pressable style={styles.exportButton} onPress={exportReport}>
-          <Download size={15} color={colors.surface} />
-          <Text style={styles.exportText}>Export</Text>
-        </Pressable>
+        <AppButton
+          title="Export"
+          onPress={exportReport}
+          icon={<Download size={14} color={colors.surface} strokeWidth={2.2} />}
+        />
       </View>
 
       <View style={styles.grid}>
@@ -158,6 +161,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 17,
   },
+  headingCopy: {
+    flex: 1,
+    marginRight: 12,
+  },
   heading: {
     color: colors.ink,
     fontSize: 17,
@@ -168,24 +175,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 5,
   },
-  exportButton: {
-    backgroundColor: colors.ink,
-    borderRadius: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  exportText: {
-    color: colors.surface,
-    fontSize: 11,
-    fontWeight: '700',
-  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 16,
   },
   breakdownRow: {
     paddingVertical: 13,

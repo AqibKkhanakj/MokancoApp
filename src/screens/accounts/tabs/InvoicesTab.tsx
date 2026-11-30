@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { CalendarDays, Download, Filter } from 'lucide-react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Download } from 'lucide-react-native';
 
+import { AppButton } from '../../../components/AppButton';
+import { FilterPopup } from '../../../components/FilterPopup';
+import { SearchBar } from '../../../components/SearchBar';
 import { Invoice } from '../types';
 import { DATE_RANGES, PAYMENT_OPTIONS, STATUS_OPTIONS } from '../constants';
 import { useInvoiceFilters } from '../hooks/useInvoiceFilters';
-import { SearchBar } from '../components/SearchBar';
-import { FilterBar } from '../components/FilterBar';
 import { InvoiceList } from '../components/InvoiceList';
-import { OptionSheet } from '../components/OptionSheet';
-import { SectionCard } from '../components/SectionCard';
 import { colors } from '../styles';
 import { money } from '../utils';
 
@@ -20,11 +19,7 @@ type Props = {
 
 export const InvoicesTab = ({ invoices, onPay }: Props) => {
   const filters = useInvoiceFilters(invoices);
-  const [sheet, setSheet] = useState<'date' | 'status' | 'payment' | null>(
-    null,
-  );
-
-  const openSheet = (type: 'date' | 'status' | 'payment') => setSheet(type);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const exportInvoices = () => {
     Alert.alert(
@@ -35,18 +30,28 @@ export const InvoicesTab = ({ invoices, onPay }: Props) => {
 
   return (
     <View>
+      <View style={styles.search}>
+        <SearchBar
+          value={filters.search}
+          onChange={filters.setSearch}
+          placeholder="Search invoices or vendors..."
+          onFilterPress={() => setFiltersOpen(true)}
+        />
+      </View>
+
       <View style={styles.headingRow}>
-        <View>
+        <View style={styles.headingCopy}>
           <Text style={styles.heading}>All invoices</Text>
           <Text style={styles.subtitle}>
             Manage and track your invoices
           </Text>
         </View>
 
-        <Pressable style={styles.exportButton} onPress={exportInvoices}>
-          <Download size={15} color={colors.surface} />
-          <Text style={styles.exportText}>Export</Text>
-        </Pressable>
+        <AppButton
+          title="Export"
+          onPress={exportInvoices}
+          icon={<Download size={14} color={colors.surface} strokeWidth={2.2} />}
+        />
       </View>
 
       <View style={styles.totalCard}>
@@ -59,72 +64,39 @@ export const InvoicesTab = ({ invoices, onPay }: Props) => {
         </Text>
       </View>
 
-      <SearchBar value={filters.search} onChange={filters.setSearch} />
+      <Text style={styles.listTitle}>Invoices</Text>
+      <Text style={styles.listSubtitle}>
+        {filters.filteredInvoices.length} results found
+      </Text>
+      <InvoiceList invoices={filters.filteredInvoices} onPay={onPay} />
 
-      <View style={styles.filterHeading}>
-        <Filter size={16} color={colors.ink} />
-        <Text style={styles.filterTitle}>Filters</Text>
-      </View>
-
-      <View style={styles.filterButtons}>
-        <Pressable
-          style={styles.filterButton}
-          onPress={() => openSheet('date')}
-        >
-          <CalendarDays size={15} color={colors.ink} />
-          <Text style={styles.filterButtonText}>{filters.dateRange}</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.filterButton}
-          onPress={() => openSheet('status')}
-        >
-          <Text style={styles.filterButtonText}>{filters.status} status</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.filterButton}
-          onPress={() => openSheet('payment')}
-        >
-          <Text style={styles.filterButtonText}>{filters.payment} payment</Text>
-        </Pressable>
-      </View>
-
-      <SectionCard
-        title="Invoices"
-        subtitle={`${filters.filteredInvoices.length} results found`}
-      >
-        <InvoiceList
-          invoices={filters.filteredInvoices}
-          onPay={onPay}
-        />
-      </SectionCard>
-
-      <OptionSheet
-        visible={sheet === 'date'}
-        title="Select date range"
-        options={DATE_RANGES}
-        selected={filters.dateRange}
-        onSelect={filters.setDateRange}
-        onClose={() => setSheet(null)}
-      />
-
-      <OptionSheet
-        visible={sheet === 'status'}
-        title="Select invoice status"
-        options={STATUS_OPTIONS}
-        selected={filters.status}
-        onSelect={filters.setStatus}
-        onClose={() => setSheet(null)}
-      />
-
-      <OptionSheet
-        visible={sheet === 'payment'}
-        title="Select payment status"
-        options={PAYMENT_OPTIONS}
-        selected={filters.payment}
-        onSelect={filters.setPayment}
-        onClose={() => setSheet(null)}
+      <FilterPopup
+        visible={filtersOpen}
+        title="Invoice filters"
+        onClose={() => setFiltersOpen(false)}
+        sections={[
+          {
+            title: 'Date range',
+            selected: filters.dateRange,
+            defaultValue: 'All time',
+            options: DATE_RANGES.map(item => ({ label: item, value: item })),
+            onChange: filters.setDateRange,
+          },
+          {
+            title: 'Status',
+            selected: filters.status,
+            defaultValue: 'All',
+            options: STATUS_OPTIONS.map(item => ({ label: item, value: item })),
+            onChange: filters.setStatus,
+          },
+          {
+            title: 'Payment',
+            selected: filters.payment,
+            defaultValue: 'All',
+            options: PAYMENT_OPTIONS.map(item => ({ label: item, value: item })),
+            onChange: filters.setPayment,
+          },
+        ]}
       />
     </View>
   );
@@ -137,6 +109,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 17,
   },
+  headingCopy: {
+    flex: 1,
+    marginRight: 12,
+  },
   heading: {
     color: colors.ink,
     fontSize: 17,
@@ -147,72 +123,39 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 5,
   },
-  exportButton: {
-    backgroundColor: colors.ink,
-    borderRadius: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  exportText: {
-    color: colors.surface,
-    fontSize: 11,
-    fontWeight: '700',
-  },
   totalCard: {
-    backgroundColor: colors.ink,
-    borderRadius: 15,
-    padding: 17,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 15,
   },
+  listTitle: {
+    color: colors.ink,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  listSubtitle: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 5,
+    marginBottom: 12,
+  },
   totalLabel: {
-    color: '#D7D5CE',
+    color: colors.muted,
     fontSize: 12,
   },
   totalAmount: {
-    color: colors.surface,
+    color: colors.ink,
     fontSize: 25,
     fontWeight: '700',
     marginTop: 7,
   },
   totalDescription: {
-    color: '#D7D5CE',
+    color: colors.muted,
     fontSize: 11,
     marginTop: 5,
   },
-  filterHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginBottom: 10,
-  },
-  filterTitle: {
-    color: colors.ink,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  filterButtons: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+  search: {
     marginBottom: 16,
-  },
-  filterButton: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  filterButtonText: {
-    color: colors.ink,
-    fontSize: 11,
-    fontWeight: '600',
   },
 });

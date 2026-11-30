@@ -4,7 +4,7 @@ import { ArrowUpRight } from 'lucide-react-native';
 import { Invoice } from '../types';
 import { colors } from '../styles';
 import { formatDate, money, paymentOf, remainingAmount, statusOf } from '../utils';
-import { StatusBadge } from './StatusBadge';
+import { StatusBadge } from '../../../components/StatusBadge';
 
 type Props = {
   invoice: Invoice;
@@ -22,7 +22,7 @@ export const InvoiceRow = ({ invoice, onPay }: Props) => {
           <Text style={styles.number}>{invoice.number}</Text>
           <Text style={styles.vendor}>{invoice.vendor}</Text>
         </View>
-        <StatusBadge status={status} />
+        <StatusBadge label={status} />
       </View>
 
       <View style={styles.details}>
@@ -41,7 +41,7 @@ export const InvoiceRow = ({ invoice, onPay }: Props) => {
       </View>
 
       <View style={styles.bottom}>
-        <StatusBadge status={payment} />
+        <StatusBadge label={payment} />
         {remainingAmount(invoice) > 0 && onPay ? (
           <Pressable style={styles.payButton} onPress={() => onPay(invoice)}>
             <Text style={styles.payText}>Pay now</Text>
@@ -55,9 +55,10 @@ export const InvoiceRow = ({ invoice, onPay }: Props) => {
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
   },
   top: {
     flexDirection: 'row',
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   payButton: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.gold,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,

@@ -11,7 +11,7 @@ import {
 import { Invoice } from '../types';
 import { StatCard } from '../components/StatCard';
 import { SectionCard } from '../components/SectionCard';
-import { StatusBadge } from '../components/StatusBadge';
+import { StatusBadge } from '../../../components/StatusBadge';
 import { colors, styles } from '../styles';
 import { money, remainingAmount, statusOf } from '../utils';
 
@@ -132,7 +132,7 @@ export const InsightsTab = ({ invoices, totals }: Props) => {
               <Text style={localStyles.amount}>
                 {money(remainingAmount(invoice))}
               </Text>
-              <StatusBadge status={statusOf(invoice)} />
+              <StatusBadge label={statusOf(invoice)} />
             </View>
           </View>
         ))}
@@ -160,8 +160,9 @@ const localStyles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    gap: 12,
     marginTop: 17,
+    marginBottom: 16,
   },
   statusRow: {
     marginBottom: 18,

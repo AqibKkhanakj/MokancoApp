@@ -6,27 +6,25 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
 import {
   ArrowRight,
   Download,
+  Eye,
   FileImage,
   FileText,
   Folder,
-  Home,
   Image,
   MoreVertical,
-  Search,
-  SlidersHorizontal,
   Video,
-  X,
 } from 'lucide-react-native';
 
+import { FilterPopup } from '../../components/FilterPopup';
 import { FooterMenu } from '../../components/FooterMenu';
 import { Screen } from '../../components/Screen';
+import { SearchBar } from '../../components/SearchBar';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import { colors } from '../../theme/palette';
 
@@ -109,9 +107,7 @@ export function MarketingAssetsScreen() {
   const [search, setSearch] = useState('');
   const [visibility, setVisibility] = useState('All Visibility');
   const [assetType, setAssetType] = useState('All Types');
-  const [activeFilter, setActiveFilter] = useState<
-    'visibility' | 'type' | null
-  >(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
 
   const filteredAssets = useMemo(() => {
@@ -171,35 +167,6 @@ export function MarketingAssetsScreen() {
     }
   };
 
-  const renderFilterOptions = (
-    options: string[],
-    selected: string,
-    onSelect: (value: string) => void,
-  ) => (
-    <View style={styles.filterOptions}>
-      {options.map((option) => (
-        <Pressable
-          key={option}
-          onPress={() => {
-            onSelect(option);
-            setActiveFilter(null);
-          }}
-          className="px-3 py-3"
-        >
-          <Text
-            className={`text-sm ${
-              selected === option
-                ? 'font-semibold text-gold'
-                : 'text-ink'
-            }`}
-          >
-            {option}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-
   return (
     <Screen>
       <View className="flex-1">
@@ -221,108 +188,13 @@ export function MarketingAssetsScreen() {
             </Text>
           </View>
 
-          {/* Home Breadcrumb */}
-          <Pressable
-            className="mt-5 flex-row items-center self-start gap-2"
-            onPress={() => {
-              // Navigate to Home if needed.
-            }}
-          >
-            <Home color={colors.ink} size={17} strokeWidth={1.8} />
-
-            <Text className="text-sm font-semibold text-ink">
-              Home
-            </Text>
-          </Pressable>
-
-          {/* Search and Filters */}
-          <View
-            className="mt-5 rounded-2xl bg-surface p-3"
-            style={styles.searchCard}
-          >
-            {/* Search */}
-            <View className="h-12 flex-row items-center rounded-xl border border-canvas px-3">
-              <Search color={colors.line} size={19} />
-
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search marketing assets..."
-                placeholderTextColor="#929BAA"
-                className="ml-2 flex-1 text-sm text-ink"
-                returnKeyType="search"
-              />
-
-              {search.length > 0 && (
-                <Pressable onPress={() => setSearch('')}>
-                  <X color={colors.line} size={18} />
-                </Pressable>
-              )}
-            </View>
-
-            {/* Visibility Filter */}
-            <View className="mt-3">
-              <Pressable
-                onPress={() =>
-                  setActiveFilter(
-                    activeFilter === 'visibility' ? null : 'visibility',
-                  )
-                }
-                className="h-11 flex-row items-center justify-between rounded-xl border border-canvas px-3"
-              >
-                <View className="flex-row items-center gap-2">
-                  <SlidersHorizontal color={colors.ink} size={17} />
-
-                  <Text className="text-sm font-medium text-ink">
-                    {visibility}
-                  </Text>
-                </View>
-
-                <Text className="text-xs text-line">
-                  {activeFilter === 'visibility' ? '▲' : '▼'}
-                </Text>
-              </Pressable>
-
-              {activeFilter === 'visibility' &&
-                renderFilterOptions(
-                  visibilityOptions,
-                  visibility,
-                  setVisibility,
-                )}
-            </View>
-
-            {/* Asset Type Filter */}
-            <View className="mt-3">
-              <Pressable
-                onPress={() =>
-                  setActiveFilter(
-                    activeFilter === 'type' ? null : 'type',
-                  )
-                }
-                className="h-11 flex-row items-center justify-between rounded-xl border border-canvas px-3"
-              >
-                <View className="flex-row items-center gap-2">
-                  <Image color={colors.ink} size={17} />
-
-                  <Text className="text-sm font-medium text-ink">
-                    {assetType}
-                  </Text>
-                </View>
-
-                <Text className="text-xs text-line">
-                  {activeFilter === 'type' ? '▲' : '▼'}
-                </Text>
-              </Pressable>
-
-              {activeFilter === 'type' &&
-                renderFilterOptions(
-                  typeOptions,
-                  assetType,
-                  setAssetType,
-                )}
-            </View>
-
-            {/* Count */}
+          <View className="mt-4">
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Search marketing assets..."
+              onFilterPress={() => setFiltersOpen(true)}
+            />
             <Text className="mt-3 text-xs text-line">
               {filteredFolders.length} folders · {filteredAssets.length} files
             </Text>
@@ -462,14 +334,14 @@ export function MarketingAssetsScreen() {
                     </View>
 
                     {/* Asset Actions */}
-                    <View className="mt-3 flex-row items-center gap-5">
+                    <View className="mt-3 flex-row items-center gap-4">
                       <Pressable
                         onPress={() =>
                           handleAssetAction('Preview', asset)
                         }
                         className="flex-row items-center gap-1"
                       >
-                        <Image color={colors.ink} size={16} />
+                        <Eye color={colors.ink} size={16} />
 
                         <Text className="text-xs font-semibold text-ink">
                           View
@@ -500,7 +372,7 @@ export function MarketingAssetsScreen() {
                         }
                         className="flex-row items-center gap-2 px-3 py-3"
                       >
-                        <Image color={colors.ink} size={16} />
+                        <Eye color={colors.ink} size={16} />
 
                         <Text className="text-sm text-ink">
                           View asset
@@ -545,6 +417,27 @@ export function MarketingAssetsScreen() {
 
         {/* Footer Navigation */}
         <FooterMenu current="Marketing" />
+        <FilterPopup
+          visible={filtersOpen}
+          title="Marketing filters"
+          onClose={() => setFiltersOpen(false)}
+          sections={[
+            {
+              title: 'Visibility',
+              selected: visibility,
+              defaultValue: 'All Visibility',
+              options: visibilityOptions.map(item => ({ label: item, value: item })),
+              onChange: setVisibility,
+            },
+            {
+              title: 'Type',
+              selected: assetType,
+              defaultValue: 'All Types',
+              options: typeOptions.map(item => ({ label: item, value: item })),
+              onChange: setAssetType,
+            },
+          ]}
+        />
       </View>
     </Screen>
   );
@@ -553,27 +446,8 @@ export function MarketingAssetsScreen() {
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 8,
     paddingBottom: 24,
-  },
-
-  searchCard: {
-    borderWidth: 1,
-    borderColor: '#EAE8E2',
-    shadowColor: colors.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-
-  filterOptions: {
-    marginTop: 5,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: '#EAE8E2',
-    borderRadius: 12,
-    overflow: 'hidden',
   },
 
   folderCard: {

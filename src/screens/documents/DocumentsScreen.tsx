@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
@@ -15,16 +14,14 @@ import {
   Eye,
   FileImage,
   FileText,
-  Home,
   MoreVertical,
-  Search,
-  SlidersHorizontal,
   Video,
-  X,
 } from 'lucide-react-native';
 
+import { FilterPopup } from '../../components/FilterPopup';
 import { FooterMenu } from '../../components/FooterMenu';
 import { Screen } from '../../components/Screen';
+import { SearchBar } from '../../components/SearchBar';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import { colors } from '../../theme/palette';
 
@@ -65,7 +62,7 @@ const documents: DocumentItem[] = [
 export function DocumentsScreen() {
   const [search, setSearch] = useState('');
   const [visibility, setVisibility] = useState('All Visibility');
-  const [showVisibility, setShowVisibility] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
 
   const filteredDocuments = useMemo(() => {
@@ -139,90 +136,13 @@ export function DocumentsScreen() {
             </Text>
           </View>
 
-          {/* Home Breadcrumb */}
-          <Pressable
-            className="mt-5 flex-row items-center self-start gap-2"
-            onPress={() => {
-              // Navigate to Home if needed.
-            }}
-          >
-            <Home color={colors.ink} size={17} strokeWidth={1.8} />
-
-            <Text className="text-sm font-semibold text-ink">
-              Home
-            </Text>
-          </Pressable>
-
-          {/* Search and Visibility */}
-          <View className="mt-5 rounded-2xl bg-surface p-3" style={styles.searchCard}>
-            <View className="h-12 flex-row items-center rounded-xl border border-canvas px-3">
-              <Search color={colors.line} size={19} />
-
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search all files..."
-                placeholderTextColor="#929BAA"
-                className="ml-2 flex-1 text-sm text-ink"
-                returnKeyType="search"
-              />
-
-              {search.length > 0 && (
-                <Pressable onPress={() => setSearch('')}>
-                  <X color={colors.line} size={18} />
-                </Pressable>
-              )}
-            </View>
-
-            {/* Visibility Filter */}
-            <View className="mt-3">
-              <Pressable
-                onPress={() => setShowVisibility(!showVisibility)}
-                className="h-11 flex-row items-center justify-between rounded-xl border border-canvas px-3"
-              >
-                <View className="flex-row items-center gap-2">
-                  <SlidersHorizontal
-                    color={colors.ink}
-                    size={17}
-                  />
-
-                  <Text className="text-sm font-medium text-ink">
-                    {visibility}
-                  </Text>
-                </View>
-
-                <Text className="text-xs text-line">
-                  {showVisibility ? '▲' : '▼'}
-                </Text>
-              </Pressable>
-
-              {showVisibility && (
-                <View style={styles.filterOptions}>
-                  {['All Visibility', 'General'].map((option) => (
-                    <Pressable
-                      key={option}
-                      onPress={() => {
-                        setVisibility(option);
-                        setShowVisibility(false);
-                      }}
-                      className="px-3 py-3"
-                    >
-                      <Text
-                        className={`text-sm ${
-                          visibility === option
-                            ? 'font-semibold text-gold'
-                            : 'text-ink'
-                        }`}
-                      >
-                        {option}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-            </View>
-
-            {/* Document Count */}
+          <View className="mt-4">
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Search all files..."
+              onFilterPress={() => setFiltersOpen(true)}
+            />
             <Text className="mt-3 text-xs text-line">
               0 folders · {filteredDocuments.length} files
             </Text>
@@ -376,6 +296,23 @@ export function DocumentsScreen() {
 
         {/* Footer Navigation */}
         <FooterMenu current="Documents" />
+        <FilterPopup
+          visible={filtersOpen}
+          title="Document filters"
+          onClose={() => setFiltersOpen(false)}
+          sections={[
+            {
+              title: 'Visibility',
+              selected: visibility,
+              defaultValue: 'All Visibility',
+              options: [
+                { label: 'All Visibility', value: 'All Visibility' },
+                { label: 'General', value: 'General' },
+              ],
+              onChange: setVisibility,
+            },
+          ]}
+        />
       </View>
     </Screen>
   );
@@ -384,26 +321,8 @@ export function DocumentsScreen() {
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 8,
     paddingBottom: 24,
-  },
-
-  searchCard: {
-    borderWidth: 1,
-    borderColor: '#EAE8E2',
-    shadowColor: colors.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-
-  filterOptions: {
-    marginTop: 5,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: '#EAE8E2',
-    borderRadius: 12,
   },
 
   documentCard: {
