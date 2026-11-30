@@ -3,11 +3,11 @@ import {
   Alert,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 
 import { FooterMenu } from '../../components/FooterMenu';
+import { PageHeading } from '../../components/PageHeading';
 import { Screen } from '../../components/Screen';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import { TabBar } from './components/TabBar';
@@ -126,12 +126,10 @@ export const AccountsScreen = () => {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <View>
-            <Text className="text-2xl font-semibold text-ink">Accounts</Text>
-            <Text className="mt-1 text-sm leading-5 text-line">
-              Manage invoices, payments and financial reports.
-            </Text>
-          </View>
+          <PageHeading
+            title="Accounts"
+            subtitle="Manage invoices, payments and financial reports."
+          />
 
           <TabBar activeTab={activeTab} onChange={setActiveTab} />
 

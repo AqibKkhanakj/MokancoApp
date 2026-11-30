@@ -14,6 +14,7 @@ import {
   Truck,
 } from 'lucide-react-native';
 import { CreateTicketModal } from '../../components/CreateTicketModal';
+import { PageHeading } from '../../components/PageHeading';
 import { IconWell } from '../../components/IconWell';
 import { FooterMenu } from '../../components/FooterMenu';
 import { Screen } from '../../components/Screen';
@@ -83,10 +84,10 @@ export function HomeScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <Text className="text-2xl font-semibold text-ink">Ticket center</Text>
-          <Text className="mt-1 text-sm leading-5 text-line">
-            Create a ticket or start from a quick template below.
-          </Text>
+          <PageHeading
+            title="Ticket center"
+            subtitle="Create a ticket or start from a quick template below."
+          />
 
           <Pressable
             accessibilityRole="button"

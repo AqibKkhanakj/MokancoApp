@@ -17,6 +17,7 @@ import {
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { AppButton } from '../../components/AppButton';
+import { PageHeading } from '../../components/PageHeading';
 import { IconWell } from '../../components/IconWell';
 import { CreateTicketModal } from '../../components/CreateTicketModal';
 import { FilterPopup } from '../../components/FilterPopup';
@@ -84,10 +85,10 @@ export function TicketsScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View>
-            <Text className="text-2xl font-semibold text-ink">Ticket history</Text>
-            <Text className="mt-1 text-sm leading-5 text-line">
-              View and track all your requests in one place.
-            </Text>
+            <PageHeading
+              title="Ticket history"
+              subtitle="View and track all your requests in one place."
+            />
             <AppButton
               title="New ticket"
               onPress={() => setCreating(true)}

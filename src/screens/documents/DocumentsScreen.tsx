@@ -19,6 +19,7 @@ import {
 } from 'lucide-react-native';
 
 import { FilterPopup } from '../../components/FilterPopup';
+import { PageHeading } from '../../components/PageHeading';
 import { FooterMenu } from '../../components/FooterMenu';
 import { Screen } from '../../components/Screen';
 import { SearchBar } from '../../components/SearchBar';
@@ -125,16 +126,7 @@ export function DocumentsScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Page Heading */}
-          <View>
-            <Text className="text-2xl font-semibold text-ink">
-              Documents
-            </Text>
-
-            <Text className="mt-1 text-sm leading-5 text-line">
-              View and download available documents.
-            </Text>
-          </View>
+          <PageHeading title="Documents" subtitle="View and download available documents." />
 
           <View className="mt-4">
             <SearchBar

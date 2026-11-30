@@ -37,15 +37,15 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View className="flex-1 justify-between px-6 py-4">
-          <View className="mt-8 items-center">
-            <BrandLogo className="h-10 w-48" />
-            <Text className="mt-1 text-center text-[11px] font-medium tracking-[1px] text-ink">
+          <View className="mt-16 items-center">
+            <BrandLogo className="h-14 w-60" />
+            <Text className="mt-2 text-center text-sm font-medium tracking-[1px] text-ink">
               Yamani Speciality Coffee
             </Text>
-            <Text className="mt-4 text-center text-2xl font-semibold text-canvas">
+            <Text className="mt-10 text-center text-3xl font-semibold text-canvas">
               Welcome
             </Text>
-            <Text className="mt-1 text-center text-sm leading-5 text-canvas">
+            <Text className="mt-1 text-center text-base leading-6 text-canvas">
               Sign in to your Moka & Co{'\n'}partner account.
             </Text>
           </View>
