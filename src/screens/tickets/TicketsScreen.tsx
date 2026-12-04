@@ -86,7 +86,7 @@ export function TicketsScreen() {
         >
           <View>
             <PageHeading
-              title="Ticket history"
+              title="Ticket History"
               subtitle="View and track all your requests in one place."
             />
             <AppButton

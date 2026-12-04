@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AccountsScreen } from '../screens/accounts/AccountsScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
+import { SplashScreen } from '../screens/auth/SplashScreen';
 import { DocumentsScreen } from '../screens/documents/DocumentsScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { TicketScreen } from '../screens/home/TicketScreen';
@@ -16,7 +17,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export function RootNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Splash" component={SplashScreen} />
+      <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade' }} />
       <Stack.Screen name="Home" component={HomeScreen} options={{ animation: 'fade' }} />
       <Stack.Screen name="Tickets" component={TicketsScreen} options={{ animation: 'fade' }} />
       <Stack.Screen name="Accounts" component={AccountsScreen} options={{ animation: 'fade' }} />

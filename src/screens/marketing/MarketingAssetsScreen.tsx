@@ -179,7 +179,7 @@ export function MarketingAssetsScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <PageHeading
-            title="Marketing assets"
+            title="Marketing Assets"
             subtitle="View and download available marketing assets."
           />
 

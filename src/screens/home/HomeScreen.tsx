@@ -85,7 +85,7 @@ export function HomeScreen() {
           showsVerticalScrollIndicator={false}
         >
           <PageHeading
-            title="Ticket center"
+            title="Ticket Center"
             subtitle="Create a ticket or start from a quick template below."
           />
 
