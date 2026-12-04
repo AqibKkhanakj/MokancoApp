@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "739124014956",
+    "project_id": "mncpartnerapp",
+    "storage_bucket": "mncpartnerapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:739124014956:android:359fee803e9273e9318d49",
+        "android_client_info": {
+          "package_name": "com.mokanco.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC9Xp8lBWAR-31y3m9UedwZgomxnusixDE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

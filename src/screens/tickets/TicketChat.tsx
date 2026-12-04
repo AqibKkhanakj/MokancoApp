@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -10,9 +10,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {
+  AuthorizationStatus,
+  getMessaging,
+  getToken,
+  registerDeviceForRemoteMessages,
+  requestPermission,
+} from '@react-native-firebase/messaging';
 import { Send, X } from 'lucide-react-native';
 import { colors } from '../../theme/palette';
-import { messagesFor, sendMessage, type ChatMessage } from './ticketChat';
+import { messagesFor, sendMessage, showFcmToken, type ChatMessage } from './ticketChat';
 
 type TicketChatProps = {
   visible: boolean;
@@ -25,13 +32,59 @@ export function TicketChat({ visible, ticketId, title, onClose }: TicketChatProp
   const [messages, setMessages] = useState<ChatMessage[]>(() => messagesFor(ticketId, title));
   const [draft, setDraft] = useState('');
 
-  const send = () => {
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    let cancelled = false;
+    setMessages(showFcmToken(ticketId, 'Requesting notification permission and the FCM token...'));
+
+    const loadToken = async () => {
+      const cloudMessaging = getMessaging();
+      const status = await requestPermission(cloudMessaging);
+      const allowed =
+        status === AuthorizationStatus.AUTHORIZED || status === AuthorizationStatus.PROVISIONAL;
+      if (Platform.OS === 'ios') {
+        await registerDeviceForRemoteMessages(cloudMessaging);
+      }
+      const token = await getToken(cloudMessaging);
+      console.log('FCM Token:', token);
+      const text = allowed
+        ? `FCM Token: ${token}`
+        : `Notification permission was not granted. FCM Token: ${token}`;
+      if (!cancelled) {
+        setMessages(showFcmToken(ticketId, text));
+      }
+    };
+
+    loadToken().catch(error => {
+      const reason = error instanceof Error ? error.message : 'Could not read the FCM token.';
+      console.log('FCM Token:', reason);
+      if (!cancelled) {
+        setMessages(showFcmToken(ticketId, `FCM Token unavailable: ${reason}`));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, ticketId]);
+
+  const send = async () => {
     const text = draft.trim();
     if (!text) {
       return;
     }
-    setMessages(sendMessage(ticketId, text));
     setDraft('');
+    try {
+      const token = await getToken(getMessaging());
+      console.log('FCM Token:', token);
+      setMessages(sendMessage(ticketId, text, `FCM Token: ${token}`));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Could not read the FCM token.';
+      console.log('FCM Token:', reason);
+      setMessages(sendMessage(ticketId, text, `FCM Token unavailable: ${reason}`));
+    }
   };
 
   return (

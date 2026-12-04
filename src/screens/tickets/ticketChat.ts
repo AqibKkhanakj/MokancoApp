@@ -30,16 +30,23 @@ export function messagesFor(ticketId: string, title: string) {
     return existing;
   }
   threads.set(ticketId, []);
-  receive(ticketId, {
-    id: `${ticketId}-welcome`,
-    from: 'support',
-    text: `This chat stays on ${ticketId}, ${title}. Send an update and we will keep the thread with this ticket.`,
-    at: 'Just now',
-  });
-  return threads.get(ticketId) ?? [];
+  return [];
 }
 
-export function sendMessage(ticketId: string, text: string) {
+export function showFcmToken(ticketId: string, text: string) {
+  const id = `${ticketId}-fcm`;
+  const thread = (threads.get(ticketId) ?? []).filter(message => message.id !== id);
+  thread.unshift({
+    id,
+    from: 'support',
+    text,
+    at: 'Just now',
+  });
+  threads.set(ticketId, thread);
+  return [...thread];
+}
+
+export function sendMessage(ticketId: string, text: string, reply: string) {
   const thread = threads.get(ticketId) ?? [];
   thread.push({
     id: `${ticketId}-${Date.now()}`,
@@ -51,7 +58,7 @@ export function sendMessage(ticketId: string, text: string) {
   receive(ticketId, {
     id: `${ticketId}-reply-${Date.now()}`,
     from: 'support',
-    text: `Received. We will continue with Test1 on ${ticketId}.`,
+    text: reply,
     at: 'Just now',
   });
   return [...(threads.get(ticketId) ?? [])];
