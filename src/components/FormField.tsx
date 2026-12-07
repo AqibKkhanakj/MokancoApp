@@ -25,6 +25,9 @@ type FormFieldProps<T extends FieldValues> = {
   required?: boolean;
   multiline?: boolean;
   tone?: 'light' | 'dark';
+  size?: 'sm' | 'md';
+  message?: string;
+  onValueChange?: (value: string) => void;
   rules?: RegisterOptions<T, FieldPath<T>>;
 } & Pick<
   TextInputProps,
@@ -46,17 +49,23 @@ export function FormField<T extends FieldValues>({
   required = false,
   multiline = false,
   tone = 'light',
+  size = 'sm',
+  message,
+  onValueChange,
   rules,
   ...inputProps
 }: FormFieldProps<T>) {
   const isLight = tone === 'light';
+  const larger = size === 'md';
 
   return (
     <Controller
       control={control}
       name={name}
       rules={rules}
-      render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
+      render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => {
+        const shown = message || error?.message;
+        return (
         <View>
           {label ? (
             <Text className="mb-1 text-sm font-medium text-ink">
@@ -67,12 +76,12 @@ export function FormField<T extends FieldValues>({
 
           <View
             className={`flex-row items-center border-b ${
-              error
+              shown
                 ? 'border-danger'
                 : isLight
                   ? 'border-canvas'
                   : 'border-line'
-            } ${multiline ? 'min-h-24 items-start' : 'h-11'}`}
+            } ${multiline ? 'min-h-24 items-start' : larger ? 'h-12' : 'h-11'}`}
           >
             {icon ? (
               <View className={multiline ? 'pt-2' : ''}>
@@ -81,7 +90,7 @@ export function FormField<T extends FieldValues>({
             ) : null}
 
             <TextInput
-              className={`ml-2 flex-1 text-sm ${
+              className={`ml-2 flex-1 ${larger ? 'text-base' : 'text-sm'} ${
                 isLight ? 'text-canvas' : 'text-ink'
               } ${multiline ? 'py-2' : 'h-full'}`}
               placeholder={placeholder}
@@ -90,7 +99,10 @@ export function FormField<T extends FieldValues>({
               }
               value={value == null ? '' : String(value)}
               onBlur={onBlur}
-              onChangeText={onChange}
+              onChangeText={text => {
+                onChange(text);
+                onValueChange?.(text);
+              }}
               multiline={multiline}
               textAlignVertical={multiline ? 'top' : 'center'}
               {...inputProps}
@@ -99,13 +111,14 @@ export function FormField<T extends FieldValues>({
             {trailing}
           </View>
 
-          {error ? (
-            <Text className="mt-1 px-1 text-xs text-danger">
-              {error.message}
+          {shown ? (
+            <Text className={`mt-1 px-1 text-danger ${larger ? 'text-sm' : 'text-xs'}`}>
+              {shown}
             </Text>
           ) : null}
         </View>
-      )}
+        );
+      }}
     />
   );
 }

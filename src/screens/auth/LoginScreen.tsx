@@ -11,24 +11,67 @@ import { Check, Eye, EyeOff, Fingerprint, Lock, Mail, ScanFace } from 'lucide-re
 import { useForm } from 'react-hook-form';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Button } from 'react-native-paper';
+import { useAppDispatch } from '../../app/hooks';
 import { BrandLogo } from '../../components/BrandLogo';
 import { FormField } from '../../components/FormField';
 import { Screen } from '../../components/Screen';
+import { setCredentials } from '../../features/auth/authSlice';
 import type { RootStackParamList } from '../../navigation/types';
+import { useLoginMutation } from '../../services/api/authApi';
+import { apiErrorMessage } from '../../services/api/errors';
 import { colors } from '../../theme/palette';
 import type { LoginFormValues } from './loginSchema';
 
 type LoginScreenProps = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
+function fieldMessages(message: string) {
+  const email: string[] = [];
+  const password: string[] = [];
+  message
+    .split(';')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .forEach(part => {
+      const lower = part.toLowerCase();
+      if (lower.includes('email')) {
+        email.push(part);
+      } else {
+        password.push(part);
+      }
+    });
+  return {
+    email: email.join(' '),
+    password: password.join(' '),
+  };
+}
+
 export function LoginScreen({ navigation }: LoginScreenProps) {
+  const dispatch = useAppDispatch();
+  const [login, { isLoading }] = useLoginMutation();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [remember, setRemember] = useState(true);
-  const { control } = useForm<LoginFormValues>({
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const { control, handleSubmit } = useForm<LoginFormValues>({
     defaultValues: {
       email: '',
       password: '',
     },
   });
+
+  const onSubmit = async (values: LoginFormValues) => {
+    setEmailError('');
+    setPasswordError('');
+    try {
+      const session = await login(values).unwrap();
+      dispatch(setCredentials(session));
+      navigation.replace('Home');
+    } catch (error) {
+      const fields = fieldMessages(apiErrorMessage(error));
+      setEmailError(fields.email);
+      setPasswordError(fields.password);
+    }
+  };
 
   return (
     <Screen background={require('../../assets/brand/d-bg.jpg')}>
@@ -61,6 +104,9 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
                 autoCorrect={false}
                 keyboardType="email-address"
                 textContentType="emailAddress"
+                size="md"
+                message={emailError}
+                onValueChange={() => setEmailError('')}
                 icon={<Mail color={colors.canvas} size={18} strokeWidth={1.75} />}
               />
               <FormField
@@ -72,6 +118,9 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
                 autoCorrect={false}
                 secureTextEntry={!passwordVisible}
                 textContentType="password"
+                size="md"
+                message={passwordError}
+                onValueChange={() => setPasswordError('')}
                 icon={<Lock color={colors.canvas} size={18} strokeWidth={1.75} />}
                 trailing={
                   <Pressable
@@ -106,7 +155,7 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
                   <Check color={colors.ink} size={14} strokeWidth={3} />
                 ) : null}
               </View>
-              <Text className="text-xs text-canvas">Remember me</Text>
+              <Text className="text-sm text-canvas">Remember me</Text>
             </Pressable>
           </View>
 
@@ -115,7 +164,11 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
             style={styles.signIn}
             contentStyle={styles.signInContent}
             labelStyle={styles.signInLabel}
-            onPress={() => navigation.replace('Home')}
+            loading={isLoading}
+            disabled={isLoading}
+            onPress={() => {
+              handleSubmit(onSubmit)();
+            }}
           >
             Sign in
           </Button>
@@ -159,7 +212,7 @@ const styles = StyleSheet.create({
     height: 44,
   },
   signInLabel: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '600',
   },
 });

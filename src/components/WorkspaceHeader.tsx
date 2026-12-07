@@ -3,6 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Bell } from 'lucide-react-native';
+import { useAppDispatch, useAppSelector } from '../app/hooks';
+import { clearCredentials } from '../features/auth/authSlice';
+import { baseApi } from '../services/api/baseApi';
+import { useLogoutMutation } from '../services/api/authApi';
 import {
   getNotifications,
   markNotificationRead,
@@ -13,6 +17,9 @@ import { colors } from '../theme/palette';
 
 export function WorkspaceHeader() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const dispatch = useAppDispatch();
+  const user = useAppSelector(state => state.auth.user);
+  const [logout] = useLogoutMutation();
   const [open, setOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const notifications = useSyncExternalStore(subscribeNotifications, getNotifications);
@@ -32,11 +39,15 @@ export function WorkspaceHeader() {
           }}
         >
           <View className="h-11 w-11 items-center justify-center rounded-full bg-gold">
-            <Text className="text-base font-semibold text-surface">T</Text>
+            <Text className="text-base font-semibold text-surface">
+              {(user?.name || 'P').trim().charAt(0).toUpperCase()}
+            </Text>
           </View>
           <View className="ml-2.5">
             <Text className="text-[11px] leading-4 text-line">Moka & Co</Text>
-            <Text className="text-sm font-semibold leading-5 text-ink">Test1 · Partner</Text>
+            <Text className="text-sm font-semibold leading-5 text-ink">
+              {user ? `${user.name} · ${user.role}` : 'Partner'}
+            </Text>
           </View>
         </Pressable>
         <Pressable
@@ -96,7 +107,14 @@ export function WorkspaceHeader() {
             className="px-4 py-2"
             onPress={() => {
               setOpen(false);
-              navigation.replace('Login');
+              logout()
+                .unwrap()
+                .catch(() => undefined)
+                .finally(() => {
+                  dispatch(clearCredentials());
+                  dispatch(baseApi.util.resetApiState());
+                  navigation.replace('Login');
+                });
             }}
           >
             <Text className="text-sm font-semibold text-ink">Logout</Text>
