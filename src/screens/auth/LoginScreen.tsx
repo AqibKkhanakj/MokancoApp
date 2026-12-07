@@ -16,6 +16,7 @@ import { BrandLogo } from '../../components/BrandLogo';
 import { FormField } from '../../components/FormField';
 import { Screen } from '../../components/Screen';
 import { setCredentials } from '../../features/auth/authSlice';
+import { registerNotificationIfNeeded } from '../../features/notification/registerNotification';
 import type { RootStackParamList } from '../../navigation/types';
 import { useLoginMutation } from '../../services/api/authApi';
 import { apiErrorMessage } from '../../services/api/errors';
@@ -65,6 +66,7 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
     try {
       const session = await login(values).unwrap();
       dispatch(setCredentials(session));
+      await registerNotificationIfNeeded(session.user.id);
       navigation.replace('Home');
     } catch (error) {
       const fields = fieldMessages(apiErrorMessage(error));

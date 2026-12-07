@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Bell } from 'lucide-react-native';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { clearCredentials } from '../features/auth/authSlice';
+import { clearNotification } from '../features/notification/notificationSlice';
 import { baseApi } from '../services/api/baseApi';
 import { useLogoutMutation } from '../services/api/authApi';
 import {
@@ -112,6 +113,7 @@ export function WorkspaceHeader() {
                 .catch(() => undefined)
                 .finally(() => {
                   dispatch(clearCredentials());
+                  dispatch(clearNotification());
                   dispatch(baseApi.util.resetApiState());
                   navigation.replace('Login');
                 });

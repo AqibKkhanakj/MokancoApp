@@ -1,17 +1,21 @@
 import { configureStore } from '@reduxjs/toolkit';
 import authReducer from '../features/auth/authSlice';
+import notificationReducer from '../features/notification/notificationSlice';
 import { authApi } from '../services/api/authApi';
 import { baseApi } from '../services/api/baseApi';
+import { notificationsApi } from '../services/api/notificationsApi';
 
 export const store = configureStore({
   reducer: {
     auth: authReducer,
+    notification: notificationReducer,
     [baseApi.reducerPath]: baseApi.reducer,
   },
   middleware: getDefaultMiddleware => getDefaultMiddleware().concat(baseApi.middleware),
 });
 
 void authApi;
+void notificationsApi;
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
