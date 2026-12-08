@@ -12,8 +12,9 @@ export const baseApi = createApi({
   baseQuery: fetchBaseQuery({
     baseUrl: API_BASE_URL,
     prepareHeaders: (headers, { getState }) => {
-      const token = (getState() as AuthState).auth?.token;
-      if (token) {
+      const raw = (getState() as AuthState).auth?.token?.trim();
+      if (raw) {
+        const token = raw.toLowerCase().startsWith('bearer ') ? raw.slice(7).trim() : raw;
         headers.set('Authorization', `Bearer ${token}`);
       }
       return headers;

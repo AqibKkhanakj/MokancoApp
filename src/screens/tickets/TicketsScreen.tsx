@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ChevronRight,
@@ -29,14 +29,15 @@ import { StatusFilters } from '../../components/StatusFilters';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors } from '../../theme/palette';
-import { tickets, type Ticket } from './tickets';
+import { useAppSelector } from '../../app/hooks';
+import { apiErrorMessage } from '../../services/api/errors';
+import { useGetTicketsQuery } from '../../services/api/ticketsApi';
+import { ticketFromApi, type Ticket } from './tickets';
 
-const filters = ['All', 'Open', 'In progress', 'Closed'] as const;
+const filters = ['All', 'In queue', 'In progress', 'Completed', 'Cancelled'] as const;
 const sorts = ['Updated', 'Created', 'Progress', 'Title', 'Status', 'Ticket ID'] as const;
 type Filter = (typeof filters)[number];
 type Sort = (typeof sorts)[number];
-type TicketGroup = 'Open' | 'In progress' | 'Closed';
-
 const icons: Record<string, LucideIcon> = {
   'Device / Hardware': Monitor,
   'Menu / Item updates': ClipboardList,
@@ -56,12 +57,25 @@ export function TicketsScreen() {
   const [descending, setDescending] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const token = useAppSelector(state => state.auth.token);
+  const { data, isLoading, isError, error, refetch, isUninitialized } = useGetTicketsQuery(undefined, {
+    skip: !token,
+    refetchOnMountOrArgChange: true,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (token && !isUninitialized) {
+        refetch();
+      }
+    }, [token, isUninitialized, refetch]),
+  );
+  const tickets = useMemo(() => (data?.tickets ?? []).map(ticket => ticketFromApi(ticket)), [data]);
 
   const visibleTickets = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const matched = tickets.filter(ticket => {
-      const group = groupOf(ticket.status);
-      const matchesFilter = filter === 'All' || group === filter;
+      const matchesFilter = filter === 'All' || ticket.status === filter;
       const matchesQuery =
         needle.length === 0 ||
         ticket.title.toLowerCase().includes(needle) ||
@@ -72,7 +86,7 @@ export function TicketsScreen() {
     });
     const direction = descending ? -1 : 1;
     return [...matched].sort((left, right) => direction * compareTickets(left, right, sort));
-  }, [query, filter, sort, descending]);
+  }, [tickets, query, filter, sort, descending]);
 
   return (
     <Screen>
@@ -110,7 +124,19 @@ export function TicketsScreen() {
             <StatusFilters options={filters} selected={filter} onChange={setFilter} />
           </View>
 
-          {visibleTickets.length === 0 ? (
+          {!token ? (
+            <View className="mt-8 items-center rounded-2xl bg-surface px-5 py-10">
+              <Text className="text-center text-sm text-danger">Sign in again to load tickets.</Text>
+            </View>
+          ) : isLoading ? (
+            <View className="mt-8 items-center rounded-2xl bg-surface px-5 py-10">
+              <Text className="text-sm text-line">Loading tickets...</Text>
+            </View>
+          ) : isError ? (
+            <View className="mt-8 items-center rounded-2xl bg-surface px-5 py-10">
+              <Text className="text-center text-sm text-danger">{apiErrorMessage(error)}</Text>
+            </View>
+          ) : visibleTickets.length === 0 ? (
             <View className="mt-8 items-center rounded-2xl bg-surface px-5 py-10">
               <Text className="text-sm text-line">No tickets found.</Text>
             </View>
@@ -119,7 +145,12 @@ export function TicketsScreen() {
               <TicketCard
                 key={ticket.id}
                 ticket={ticket}
-                onPress={() => navigation.navigate('TicketDetail', { id: ticket.id })}
+                onPress={() =>
+                  navigation.navigate('TicketDetail', {
+                    id: ticket.recordId || ticket.id,
+                    ticket,
+                  })
+                }
               />
             ))
           )}
@@ -167,7 +198,7 @@ function TicketCard({ ticket, onPress }: { ticket: Ticket; onPress: () => void }
             <Text className="text-base font-semibold text-ink">{ticket.title}</Text>
             <Text className="mt-0.5 text-xs text-line">#{ticket.id}</Text>
           </View>
-          <StatusBadge label={badgeLabel(ticket.status)} />
+          <StatusBadge label={ticket.status} />
         </View>
         <View className="mt-2 flex-row items-center">
           <Text className="flex-1 text-xs leading-4 text-line" numberOfLines={1}>
@@ -198,23 +229,6 @@ function compareTickets(left: Ticket, right: Ticket, sort: Sort) {
     return new Date(left.updated).getTime() - new Date(right.updated).getTime();
   }
   return new Date(left.created).getTime() - new Date(right.created).getTime();
-}
-
-function groupOf(status: Ticket['status']): TicketGroup {
-  if (status === 'In progress') {
-    return 'In progress';
-  }
-  if (status === 'In queue' || status === 'New') {
-    return 'Open';
-  }
-  return 'Closed';
-}
-
-function badgeLabel(status: Ticket['status']) {
-  if (status === 'Cancelled') {
-    return 'Cancelled';
-  }
-  return groupOf(status);
 }
 
 const styles = StyleSheet.create({

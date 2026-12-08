@@ -29,7 +29,7 @@ export function RootNavigator() {
         options={{ animation: 'fade' }}
       />
       <Stack.Screen name="Ticket" component={TicketScreen} />
-      <Stack.Screen name="TicketDetail" component={TicketDetailScreen} />
+      <Stack.Screen name="TicketDetail" component={TicketDetailScreen} options={{ animation: 'fade' }} />
     </Stack.Navigator>
   );
 }

@@ -10,13 +10,20 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors } from '../../theme/palette';
+import { useAppSelector } from '../../app/hooks';
+import { apiErrorMessage } from '../../services/api/errors';
+import { useGetTicketQuery } from '../../services/api/ticketsApi';
 import { TicketChat } from './TicketChat';
-import { findTicket } from './tickets';
+import { findTicket, ticketFromApi } from './tickets';
 
 type TicketDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'TicketDetail'>;
 
 export function TicketDetailScreen({ navigation, route }: TicketDetailScreenProps) {
-  const ticket = findTicket(route.params.id);
+  const token = useAppSelector(state => state.auth.token);
+  const skipFetch = !token || route.params.id.startsWith('TK-');
+  const { data, isLoading, isError, error } = useGetTicketQuery(route.params.id, { skip: skipFetch });
+  const fetched = data?.ticket ? ticketFromApi(data.ticket) : undefined;
+  const ticket = fetched ?? route.params.ticket ?? findTicket(route.params.id);
   const [chatOpen, setChatOpen] = useState(false);
 
   return (
@@ -29,9 +36,22 @@ export function TicketDetailScreen({ navigation, route }: TicketDetailScreenProp
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
           >
-            <BackButton onPress={() => navigation.goBack()} />
+            <BackButton
+              onPress={() =>
+                navigation.reset({
+                  index: 1,
+                  routes: [{ name: 'Home' }, { name: 'Tickets' }],
+                })
+              }
+            />
 
-            {ticket ? (
+            {!token && !ticket ? (
+              <Text className="mt-6 text-sm text-danger">Sign in again to open this ticket.</Text>
+            ) : isLoading && !ticket ? (
+              <Text className="mt-6 text-sm text-line">Loading ticket...</Text>
+            ) : isError && !ticket ? (
+              <Text className="mt-6 text-sm text-danger">{apiErrorMessage(error)}</Text>
+            ) : ticket ? (
               <View className="mt-4">
                 <View className="rounded-2xl p-4" style={styles.surface}>
                   <View className="flex-row items-start justify-between gap-3">
@@ -66,6 +86,21 @@ export function TicketDetailScreen({ navigation, route }: TicketDetailScreenProp
                   <Text className="mt-2 text-sm leading-5 text-ink">{ticket.description}</Text>
                 </View>
 
+                {ticket.status === 'Completed' && ticket.resolution ? (
+                  <View className="mt-3 rounded-2xl px-4 py-4" style={styles.resolution}>
+                    <Text className="text-[11px] font-semibold tracking-wide" style={styles.resolutionLabel}>
+                      RESOLUTION
+                    </Text>
+                    <Text className="mt-2 text-sm leading-5 text-ink">{ticket.resolution}</Text>
+                    {ticket.recordedBy ? (
+                      <Text className="mt-3 text-xs" style={styles.resolutionMeta}>
+                        Recorded by {ticket.recordedBy}
+                        {ticket.resolvedAt && ticket.resolvedAt !== '—' ? ` · ${ticket.resolvedAt}` : ''}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+
                 <AppButton
                   title="Chat"
                   onPress={() => setChatOpen(true)}
@@ -84,6 +119,7 @@ export function TicketDetailScreen({ navigation, route }: TicketDetailScreenProp
             visible={chatOpen}
             ticketId={ticket.id}
             title={ticket.title}
+            closed={ticket.status === 'Completed'}
             onClose={() => setChatOpen(false)}
           />
         ) : null}
@@ -114,6 +150,17 @@ const styles = StyleSheet.create({
   },
   priority: {
     backgroundColor: '#F3E6D4',
+  },
+  resolution: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+  },
+  resolutionLabel: {
+    color: '#065F46',
+  },
+  resolutionMeta: {
+    color: '#065F46',
   },
   progress: {
     width: 36,

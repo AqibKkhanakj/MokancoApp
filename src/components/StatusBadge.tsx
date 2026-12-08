@@ -6,13 +6,10 @@ type StatusBadgeProps = {
 };
 
 const tones: { label: string; background: string; color: string }[] = [
-  { label: 'Open', background: colors.canvas, color: colors.gold },
-  { label: 'New', background: colors.canvas, color: colors.gold },
-  { label: 'In queue', background: colors.canvas, color: colors.gold },
-  { label: 'In progress', background: colors.canvas, color: colors.ink },
-  { label: 'Completed', background: colors.ink, color: colors.surface },
-  { label: 'Closed', background: colors.ink, color: colors.surface },
-  { label: 'Cancelled', background: colors.canvas, color: colors.danger },
+  { label: 'In queue', background: '#F1F5F9', color: '#334155' },
+  { label: 'In progress', background: '#FFFBEB', color: '#92400E' },
+  { label: 'Completed', background: '#ECFDF5', color: '#065F46' },
+  { label: 'Cancelled', background: '#FEF2F2', color: '#991B1B' },
   { label: 'Overdue', background: '#FDECEC', color: colors.danger },
   { label: 'Paid', background: '#EAF6EF', color: '#16804A' },
   { label: 'Unpaid', background: '#FDECEC', color: colors.danger },

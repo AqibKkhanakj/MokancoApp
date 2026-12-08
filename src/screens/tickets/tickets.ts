@@ -1,4 +1,6 @@
-export type TicketStatus = 'New' | 'In queue' | 'In progress' | 'Completed' | 'Cancelled';
+import type { ApiTicket } from '../../services/api/ticketsApi';
+
+export type TicketStatus = 'In queue' | 'In progress' | 'Completed' | 'Cancelled';
 
 export type Ticket = {
   id: string;
@@ -6,7 +8,7 @@ export type Ticket = {
   detail: string;
   category: string;
   location: string;
-  status: TicketStatus;
+  status: string;
   priority: string;
   progress: number;
   requester: string;
@@ -15,6 +17,10 @@ export type Ticket = {
   updated: string;
   deadline: string;
   description: string;
+  resolution?: string;
+  recordedBy?: string;
+  resolvedAt?: string;
+  recordId?: string;
 };
 
 export const tickets: Ticket[] = [
@@ -88,7 +94,7 @@ export const tickets: Ticket[] = [
     detail: 'Workspace, Gmail, and Drive access',
     category: 'Google',
     location: 'Test 1',
-    status: 'New',
+    status: 'In queue',
     priority: 'P2',
     progress: 0,
     requester: 'Test1',
@@ -149,5 +155,91 @@ export const tickets: Ticket[] = [
 ];
 
 export function findTicket(id: string) {
-  return tickets.find(ticket => ticket.id === id);
+  return tickets.find(ticket => ticket.id === id || ticket.recordId === id);
+}
+
+const statuses: Record<string, TicketStatus> = {
+  in_queue: 'In queue',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
+
+function statusLabel(value: string): string {
+  const known = statuses[value] ?? statuses[value.toLowerCase()];
+  if (known) {
+    return known;
+  }
+  const text = value.replace(/_/g, ' ').trim();
+  const match = (Object.values(statuses) as string[]).find(item => item.toLowerCase() === text.toLowerCase());
+  return match ?? text;
+}
+
+function when(value?: string | null) {
+  if (!value) {
+    return '—';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleString();
+}
+
+function looksLikeId(value: string) {
+  return (
+    /^[a-f0-9]{24}$/i.test(value) ||
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+  );
+}
+
+function readableName(value: unknown): string | null {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text || looksLikeId(text)) {
+      return null;
+    }
+    return text;
+  }
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of ['name', 'fullName', 'displayName']) {
+    const named = readableName(record[key]);
+    if (named) {
+      return named;
+    }
+  }
+  const first = typeof record.firstName === 'string' ? record.firstName.trim() : '';
+  const last = typeof record.lastName === 'string' ? record.lastName.trim() : '';
+  const both = `${first} ${last}`.trim();
+  return both || null;
+}
+
+function personName(name: unknown, person: unknown, emptyLabel: string, missingName = emptyLabel) {
+  return readableName(name) ?? readableName(person) ?? (person ? missingName : emptyLabel);
+}
+
+export function ticketFromApi(ticket: ApiTicket, requester = 'Partner'): Ticket {
+  return {
+    id: ticket.ticketId || ticket.id,
+    recordId: ticket.id,
+    title: ticket.title,
+    detail: ticket.description,
+    category: ticket.category,
+    location: readableName(ticket.locationName) ?? readableName(ticket.locationId) ?? '—',
+    status: statusLabel(ticket.status || ''),
+    priority: ticket.priority ? String(ticket.priority).toUpperCase() : 'P2',
+    progress: ticket.progress ?? 0,
+    requester: personName(ticket.createdByName, ticket.createdBy, requester),
+    assignee: personName(ticket.assignedToName, ticket.assignedTo, 'Unassigned', 'Unknown'),
+    created: when(ticket.createdAt),
+    updated: when(ticket.updatedAt),
+    deadline: when(ticket.deadline),
+    description: ticket.description ?? '',
+    resolution: ticket.resolution?.trim() || '',
+    recordedBy: readableName(ticket.resolutionByName) ?? '',
+    resolvedAt: ticket.completedAt ? when(ticket.completedAt) : '',
+  };
 }

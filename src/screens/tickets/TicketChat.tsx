@@ -10,25 +10,19 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  AuthorizationStatus,
-  getMessaging,
-  getToken,
-  registerDeviceForRemoteMessages,
-  requestPermission,
-} from '@react-native-firebase/messaging';
 import { Send, X } from 'lucide-react-native';
 import { colors } from '../../theme/palette';
-import { messagesFor, sendMessage, showFcmToken, type ChatMessage } from './ticketChat';
+import { messagesFor, sendMessage, type ChatMessage } from './ticketChat';
 
 type TicketChatProps = {
   visible: boolean;
   ticketId: string;
   title: string;
+  closed?: boolean;
   onClose: () => void;
 };
 
-export function TicketChat({ visible, ticketId, title, onClose }: TicketChatProps) {
+export function TicketChat({ visible, ticketId, title, closed = false, onClose }: TicketChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(() => messagesFor(ticketId, title));
   const [draft, setDraft] = useState('');
 
@@ -36,55 +30,16 @@ export function TicketChat({ visible, ticketId, title, onClose }: TicketChatProp
     if (!visible) {
       return;
     }
-    let cancelled = false;
-    setMessages(showFcmToken(ticketId, 'Requesting notification permission and the FCM token...'));
+    setMessages(messagesFor(ticketId, title));
+  }, [visible, ticketId, title]);
 
-    const loadToken = async () => {
-      const cloudMessaging = getMessaging();
-      const status = await requestPermission(cloudMessaging);
-      const allowed =
-        status === AuthorizationStatus.AUTHORIZED || status === AuthorizationStatus.PROVISIONAL;
-      if (Platform.OS === 'ios') {
-        await registerDeviceForRemoteMessages(cloudMessaging);
-      }
-      const token = await getToken(cloudMessaging);
-      console.log('FCM Token:', token);
-      const text = allowed
-        ? `FCM Token: ${token}`
-        : `Notification permission was not granted. FCM Token: ${token}`;
-      if (!cancelled) {
-        setMessages(showFcmToken(ticketId, text));
-      }
-    };
-
-    loadToken().catch(error => {
-      const reason = error instanceof Error ? error.message : 'Could not read the FCM token.';
-      console.log('FCM Token:', reason);
-      if (!cancelled) {
-        setMessages(showFcmToken(ticketId, `FCM Token unavailable: ${reason}`));
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [visible, ticketId]);
-
-  const send = async () => {
+  const send = () => {
     const text = draft.trim();
-    if (!text) {
+    if (closed || !text) {
       return;
     }
     setDraft('');
-    try {
-      const token = await getToken(getMessaging());
-      console.log('FCM Token:', token);
-      setMessages(sendMessage(ticketId, text, `FCM Token: ${token}`));
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'Could not read the FCM token.';
-      console.log('FCM Token:', reason);
-      setMessages(sendMessage(ticketId, text, `FCM Token unavailable: ${reason}`));
-    }
+    setMessages(sendMessage(ticketId, text));
   };
 
   return (
@@ -119,13 +74,14 @@ export function TicketChat({ visible, ticketId, title, onClose }: TicketChatProp
             })}
           </ScrollView>
 
-          <View className="mt-3 flex-row items-center gap-2">
+          <View className="mt-3 flex-row items-center gap-2" style={closed ? styles.locked : undefined}>
             <TextInput
               className="h-11 flex-1 rounded-xl px-3 text-sm text-ink"
               style={styles.input}
-              placeholder="Write about this ticket"
+              placeholder={closed ? 'This ticket is completed' : 'Write about this ticket'}
               placeholderTextColor={colors.line}
               value={draft}
+              editable={!closed}
               onChangeText={setDraft}
               onSubmitEditing={send}
               returnKeyType="send"
@@ -133,6 +89,8 @@ export function TicketChat({ visible, ticketId, title, onClose }: TicketChatProp
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send message"
+              accessibilityState={{ disabled: closed }}
+              disabled={closed}
               className="h-11 w-11 items-center justify-center rounded-xl bg-gold"
               onPress={send}
             >
@@ -187,5 +145,8 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: colors.canvas,
+  },
+  locked: {
+    opacity: 0.45,
   },
 });

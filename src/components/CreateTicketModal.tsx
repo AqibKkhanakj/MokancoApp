@@ -1,5 +1,5 @@
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -10,10 +10,17 @@ import {
   Text,
   View,
 } from 'react-native';
-import { X, ArrowRight } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useForm } from 'react-hook-form';
 
+import { useAppDispatch, useAppSelector } from '../app/hooks';
+import type { RootStackParamList } from '../navigation/types';
+import { apiErrorMessage } from '../services/api/errors';
+import { ticketsApi, useCreateTicketMutation, type ApiTicket } from '../services/api/ticketsApi';
 import { colors } from '../theme/palette';
+import { ticketFromApi } from '../screens/tickets/tickets';
 import { FormField } from './FormField';
 import { AppButton } from './AppButton';
 
@@ -34,6 +41,13 @@ export function CreateTicketModal({
   category,
   onClose,
 }: CreateTicketModalProps) {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const dispatch = useAppDispatch();
+  const user = useAppSelector(state => state.auth.user);
+  const [createTicket, { isLoading }] = useCreateTicketMutation();
+  const [formError, setFormError] = useState('');
+  const [holding, setHolding] = useState(false);
+  const wasVisible = useRef(false);
   const {
     control,
     handleSubmit,
@@ -48,21 +62,114 @@ export function CreateTicketModal({
 
   // Prefill category and reset fields whenever modal opens.
   useEffect(() => {
-    if (visible) {
+    if (visible && !wasVisible.current) {
+      setFormError('');
+      setHolding(false);
       reset({
         category,
         title: '',
         description: '',
       });
     }
+    wasVisible.current = visible;
   }, [visible, category, reset]);
 
-  const submit = (data: TicketFormValues) => {
-    console.log('Ticket data:', data);
-
-    // Add ticket API integration here.
-    onClose();
+  const submit = async (data: TicketFormValues) => {
+    setFormError('');
+    if (!user?.locationId) {
+      setFormError('Your account has no location.');
+      return;
+    }
+    setHolding(true);
+    try {
+      const result = await createTicket({
+        title: data.title.trim(),
+        description: data.description.trim(),
+        category: data.category.trim(),
+        priority: 'p2',
+        locationId: user.locationId,
+      }).unwrap();
+      await showCreated(result.ticket, data.title.trim());
+    } catch (error) {
+      console.log('Create ticket failed:', error);
+      const status =
+        error && typeof error === 'object' && 'status' in error
+          ? (error as { status?: unknown }).status
+          : undefined;
+      if (status === 'TIMEOUT_ERROR' || status === 'FETCH_ERROR' || status === 0) {
+        await showCreated(null, data.title.trim());
+        return;
+      }
+      setHolding(false);
+      setFormError(apiErrorMessage(error));
+    }
   };
+
+  const showCreated = async (created: ApiTicket | null | undefined, title: string) => {
+    const ticket = created?.id ? created : await ticketFromList(title);
+    if (ticket?.id) {
+      rememberCreatedTicket(ticket);
+    }
+    refreshTicketList();
+    onClose();
+    if (!ticket?.id) {
+      setHolding(false);
+      return;
+    }
+    navigation.reset({
+      index: 2,
+      routes: [
+        { name: 'Home' },
+        { name: 'Tickets' },
+        {
+          name: 'TicketDetail',
+          params: { id: ticket.id, ticket: ticketFromApi(ticket, user.name) },
+        },
+      ],
+    });
+  };
+
+  const rememberCreatedTicket = (created: ApiTicket | null | undefined) => {
+    if (!created?.id) {
+      return;
+    }
+    try {
+      dispatch(
+        ticketsApi.util.updateQueryData('getTickets', undefined, draft => {
+          const current = Array.isArray(draft.tickets) ? draft.tickets : [];
+          draft.tickets = [created, ...current.filter(item => item.id !== created.id)];
+        }),
+      );
+    } catch {
+      // The list refetch still loads the new ticket.
+    }
+  };
+
+  const refreshTicketList = () => {
+    const refresh = dispatch(
+      ticketsApi.endpoints.getTickets.initiate(undefined, { forceRefetch: true }),
+    );
+    refresh.unsubscribe();
+  };
+
+  const ticketFromList = async (title: string) => {
+    try {
+      const refresh = dispatch(
+        ticketsApi.endpoints.getTickets.initiate(undefined, { forceRefetch: true }),
+      );
+      const refreshed = await refresh.unwrap();
+      refresh.unsubscribe();
+      return refreshed.tickets
+        .filter(item => item.title.trim() === title)
+        .sort(
+          (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
+        )[0];
+    } catch {
+      return undefined;
+    }
+  };
+
+  const locked = holding || isLoading;
 
   return (
     <Modal
@@ -70,13 +177,13 @@ export function CreateTicketModal({
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={locked ? undefined : onClose}
     >
-      <View style={styles.backdrop}>
+      <View style={styles.backdrop} pointerEvents="auto">
         {/* Outside press to close */}
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={onClose}
+          onPress={locked ? undefined : onClose}
           accessibilityLabel="Close create ticket"
         />
 
@@ -84,7 +191,7 @@ export function CreateTicketModal({
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.keyboardContainer}
         >
-          <View style={styles.modalCard}>
+          <View style={styles.modalCard} pointerEvents={locked ? 'none' : 'auto'}>
             {/* Header */}
             <View style={styles.header}>
               <View style={{ flex: 1 }}>
@@ -98,8 +205,9 @@ export function CreateTicketModal({
                 accessibilityRole="button"
                 accessibilityLabel="Close"
                 hitSlop={10}
+                disabled={locked}
                 onPress={onClose}
-                style={styles.closeButton}
+                style={[styles.closeButton, locked ? styles.disabled : null]}
               >
                 <X
                   color={colors.ink}
@@ -157,26 +265,27 @@ export function CreateTicketModal({
               </View>
             </ScrollView>
 
+            {formError ? (
+              <Text style={styles.formError}>{formError}</Text>
+            ) : null}
+
             {/* Footer */}
             <View style={styles.footer}>
               <Pressable
                 accessibilityRole="button"
+                disabled={locked}
                 onPress={onClose}
-                style={styles.cancelButton}
+                style={[styles.cancelButton, locked ? styles.disabled : null]}
               >
                 <Text style={styles.cancelText}>Cancel</Text>
               </Pressable>
 
               <AppButton
-                title="Create ticket"
-                onPress={handleSubmit(submit)}
-                icon={
-                  <ArrowRight
-                    color={colors.surface}
-                    size={16}
-                    strokeWidth={2}
-                  />
-                }
+                title={isLoading ? 'Creating...' : 'Create ticket'}
+                disabled={locked}
+                onPress={() => {
+                  handleSubmit(submit)();
+                }}
               />
             </View>
           </View>
@@ -259,6 +368,14 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
 
+  formError: {
+    paddingHorizontal: 22,
+    paddingBottom: 4,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.danger,
+  },
+
   footer: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -278,5 +395,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: colors.ink,
+  },
+
+  disabled: {
+    opacity: 0.45,
   },
 });
