@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import authReducer from '../features/auth/authSlice';
 import notificationReducer from '../features/notification/notificationSlice';
+import { assetsApi } from '../services/api/assetsApi';
 import { authApi } from '../services/api/authApi';
 import { baseApi } from '../services/api/baseApi';
 import { notificationsApi } from '../services/api/notificationsApi';
@@ -18,6 +19,7 @@ export const store = configureStore({
 void authApi;
 void notificationsApi;
 void ticketsApi;
+void assetsApi;
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

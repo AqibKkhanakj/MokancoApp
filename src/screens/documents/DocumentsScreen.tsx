@@ -1,13 +1,14 @@
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 
 import {
   Download,
@@ -25,46 +26,74 @@ import { Screen } from '../../components/Screen';
 import { SearchBar } from '../../components/SearchBar';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import { colors } from '../../theme/palette';
+import { useAppSelector } from '../../app/hooks';
+import { apiErrorMessage } from '../../services/api/errors';
+import { useGetAssetsQuery, type ApiAsset } from '../../services/api/assetsApi';
 
 type DocumentItem = {
   id: string;
   name: string;
   category: string;
   type: 'image' | 'video' | 'pdf';
+  fileUrl: string;
 };
 
-const documents: DocumentItem[] = [
-  {
-    id: '1',
-    name: 'mermaid-diagram-2026-07',
-    category: 'General',
-    type: 'image',
-  },
-  {
-    id: '2',
-    name: 'thumb',
-    category: 'General',
-    type: 'video',
-  },
-  {
-    id: '3',
-    name: 'EIC_NEWSLETTER_DECEMBER',
-    category: 'General',
-    type: 'pdf',
-  },
-  {
-    id: '4',
-    name: 'Website Performance Comparison',
-    category: 'General',
-    type: 'pdf',
-  },
-];
+function visibilityLabel(asset: ApiAsset) {
+  if (asset.visibility === 'location') {
+    return 'Specific To You';
+  }
+  if (asset.visibility === 'global' || !asset.visibility) {
+    return 'General';
+  }
+  return asset.visibility;
+}
+
+function documentKind(asset: ApiAsset): DocumentItem['type'] {
+  const contentType = asset.contentType.toLowerCase();
+  const file = `${asset.originalFileName} ${asset.fileUrl} ${asset.name}`.toLowerCase();
+  if (contentType.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/.test(file)) {
+    return 'image';
+  }
+  if (contentType.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/.test(file)) {
+    return 'video';
+  }
+  return 'pdf';
+}
+
+function documentFromApi(asset: ApiAsset): DocumentItem {
+  return {
+    id: asset.id,
+    name: asset.name,
+    category: visibilityLabel(asset),
+    type: documentKind(asset),
+    fileUrl: asset.fileUrl,
+  };
+}
 
 export function DocumentsScreen() {
   const [search, setSearch] = useState('');
   const [visibility, setVisibility] = useState('All Visibility');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const token = useAppSelector(state => state.auth.token);
+  const { data, isLoading, isError, error, refetch, isUninitialized } = useGetAssetsQuery('documents', {
+    skip: !token,
+    refetchOnMountOrArgChange: true,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (token && !isUninitialized) {
+        refetch();
+      }
+    }, [token, isUninitialized, refetch]),
+  );
+
+  const documents = useMemo(() => (data?.assets ?? []).map(documentFromApi), [data]);
+  const visibilityOptions = useMemo(() => {
+    const labels = [...new Set(documents.map(document => document.category))];
+    return ['All Visibility', ...labels];
+  }, [documents]);
 
   const filteredDocuments = useMemo(() => {
     return documents.filter((document) => {
@@ -78,19 +107,14 @@ export function DocumentsScreen() {
 
       return matchesSearch && matchesVisibility;
     });
-  }, [search, visibility]);
+  }, [documents, search, visibility]);
 
-  const handleDocumentAction = (action: string, document: DocumentItem) => {
-    setActiveMenu(null);
+  const renderPreview = (document: DocumentItem) => {
+    if (document.type === 'image' && document.fileUrl) {
+      return <Image source={{ uri: document.fileUrl }} style={styles.previewImage} resizeMode="cover" />;
+    }
 
-    Alert.alert(
-      action,
-      `${document.name}\n\nConnect your document API to enable this action.`,
-    );
-  };
-
-  const renderPreview = (type: DocumentItem['type']) => {
-    if (type === 'image') {
+    if (document.type === 'image') {
       return (
         <View style={styles.imagePreview}>
           <FileImage color={colors.ink} size={42} strokeWidth={1.5} />
@@ -99,7 +123,7 @@ export function DocumentsScreen() {
       );
     }
 
-    if (type === 'video') {
+    if (document.type === 'video') {
       return (
         <View style={styles.videoPreview}>
           <Video color={colors.ink} size={42} strokeWidth={1.5} />
@@ -150,6 +174,14 @@ export function DocumentsScreen() {
               {filteredDocuments.length} files
             </Text>
           </View>
+
+          {!token ? (
+            <Text className="mt-6 text-sm text-danger">Sign in again to load documents.</Text>
+          ) : isLoading && documents.length === 0 ? (
+            <Text className="mt-6 text-sm text-line">Loading documents...</Text>
+          ) : isError && documents.length === 0 ? (
+            <Text className="mt-6 text-sm text-danger">{apiErrorMessage(error)}</Text>
+          ) : null}
 
           {/* Document Cards */}
           <View className="gap-3">
@@ -203,7 +235,7 @@ export function DocumentsScreen() {
                 {/* Document Preview */}
                 <View className="px-3 pb-3">
                   <View style={styles.previewContainer}>
-                    {renderPreview(document.type)}
+                    {renderPreview(document)}
 
                     <View style={styles.categoryBadge}>
                       <Text style={styles.categoryText}>
@@ -212,29 +244,16 @@ export function DocumentsScreen() {
                     </View>
                   </View>
 
-                  {/* Document Actions */}
                   <View className="mt-3 flex-row items-center gap-4">
-                    <Pressable
-                      onPress={() =>
-                        handleDocumentAction('Preview', document)
-                      }
-                      className="flex-row items-center gap-1"
-                    >
+                    <Pressable className="flex-row items-center gap-1">
                       <Eye color={colors.ink} size={16} />
-
                       <Text className="text-xs font-semibold text-ink">
                         View
                       </Text>
                     </Pressable>
 
-                    <Pressable
-                      onPress={() =>
-                        handleDocumentAction('Download', document)
-                      }
-                      className="flex-row items-center gap-1"
-                    >
+                    <Pressable className="flex-row items-center gap-1">
                       <Download color={colors.gold} size={16} />
-
                       <Text className="text-xs font-semibold text-gold">
                         Download
                       </Text>
@@ -242,13 +261,10 @@ export function DocumentsScreen() {
                   </View>
                 </View>
 
-                {/* More Menu */}
                 {activeMenu === document.id && (
                   <View style={styles.moreMenu}>
                     <Pressable
-                      onPress={() =>
-                        handleDocumentAction('Preview', document)
-                      }
+                      onPress={() => setActiveMenu(null)}
                       className="flex-row items-center gap-2 px-3 py-3"
                     >
                       <Eye color={colors.ink} size={16} />
@@ -256,9 +272,7 @@ export function DocumentsScreen() {
                     </Pressable>
 
                     <Pressable
-                      onPress={() =>
-                        handleDocumentAction('Download', document)
-                      }
+                      onPress={() => setActiveMenu(null)}
                       className="flex-row items-center gap-2 px-3 py-3"
                     >
                       <Download color={colors.ink} size={16} />
@@ -271,7 +285,7 @@ export function DocumentsScreen() {
           </View>
 
           {/* Empty State */}
-          {filteredDocuments.length === 0 && (
+          {token && !isLoading && !isError && filteredDocuments.length === 0 && (
             <View className="mt-5 items-center rounded-2xl bg-surface px-5 py-10">
               <FileText color={colors.line} size={38} />
 
@@ -297,10 +311,7 @@ export function DocumentsScreen() {
               title: 'Visibility',
               selected: visibility,
               defaultValue: 'All Visibility',
-              options: [
-                { label: 'All Visibility', value: 'All Visibility' },
-                { label: 'General', value: 'General' },
-              ],
+              options: visibilityOptions.map(item => ({ label: item, value: item })),
               onChange: setVisibility,
             },
           ]}
@@ -360,6 +371,11 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  previewImage: {
+    width: '100%',
+    height: '100%',
   },
 
   previewLabel: {

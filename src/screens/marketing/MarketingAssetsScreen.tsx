@@ -1,21 +1,20 @@
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
+  Image as PreviewImage,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 
 import {
-  ArrowRight,
   Download,
   Eye,
   FileImage,
   FileText,
-  Folder,
   Image,
   MoreVertical,
   Video,
@@ -28,6 +27,9 @@ import { Screen } from '../../components/Screen';
 import { SearchBar } from '../../components/SearchBar';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import { colors } from '../../theme/palette';
+import { useAppSelector } from '../../app/hooks';
+import { apiErrorMessage } from '../../services/api/errors';
+import { useGetAssetsQuery, type ApiAsset } from '../../services/api/assetsApi';
 
 type AssetType = 'Post card' | 'Banners' | 'Logo' | 'Video' | 'Other';
 
@@ -36,58 +38,9 @@ type MarketingAsset = {
   name: string;
   type: AssetType;
   visibility: 'General' | 'Specific To You';
+  fileUrl: string;
+  contentType: string;
 };
-
-type MarketingFolder = {
-  id: string;
-  name: string;
-  files: number;
-};
-
-const folders: MarketingFolder[] = [
-  {
-    id: '1',
-    name: 'Brand Assets',
-    files: 2,
-  },
-  {
-    id: '2',
-    name: 'Social Media',
-    files: 1,
-  },
-  {
-    id: '3',
-    name: 'Campaigns',
-    files: 1,
-  },
-];
-
-const assets: MarketingAsset[] = [
-  {
-    id: '1',
-    name: 'Social Media Post Card',
-    type: 'Post card',
-    visibility: 'General',
-  },
-  {
-    id: '2',
-    name: 'Promotional Banner',
-    type: 'Banners',
-    visibility: 'General',
-  },
-  {
-    id: '3',
-    name: 'Moka & Co Logo',
-    type: 'Logo',
-    visibility: 'General',
-  },
-  {
-    id: '4',
-    name: 'Marketing Video',
-    type: 'Video',
-    visibility: 'Specific To You',
-  },
-];
 
 const visibilityOptions = [
   'All Visibility',
@@ -104,12 +57,59 @@ const typeOptions = [
   'Other',
 ];
 
+function visibilityLabel(asset: ApiAsset): MarketingAsset['visibility'] {
+  return asset.visibility === 'location' ? 'Specific To You' : 'General';
+}
+
+function assetType(asset: ApiAsset): AssetType {
+  const kind = asset.type.toLowerCase();
+  if (kind === 'postcard' || kind === 'post card') {
+    return 'Post card';
+  }
+  if (kind === 'banner' || kind === 'banners') {
+    return 'Banners';
+  }
+  if (kind === 'logo') {
+    return 'Logo';
+  }
+  if (kind === 'video' || asset.contentType.toLowerCase().startsWith('video/')) {
+    return 'Video';
+  }
+  return 'Other';
+}
+
+function assetFromApi(asset: ApiAsset): MarketingAsset {
+  return {
+    id: asset.id,
+    name: asset.name,
+    type: assetType(asset),
+    visibility: visibilityLabel(asset),
+    fileUrl: asset.fileUrl,
+    contentType: asset.contentType,
+  };
+}
+
 export function MarketingAssetsScreen() {
   const [search, setSearch] = useState('');
   const [visibility, setVisibility] = useState('All Visibility');
   const [assetType, setAssetType] = useState('All Types');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const token = useAppSelector(state => state.auth.token);
+  const { data, isLoading, isError, error, refetch, isUninitialized } = useGetAssetsQuery('marketing_assets', {
+    skip: !token,
+    refetchOnMountOrArgChange: true,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (token && !isUninitialized) {
+        refetch();
+      }
+    }, [token, isUninitialized, refetch]),
+  );
+
+  const assets = useMemo(() => (data?.assets ?? []).map(assetFromApi), [data]);
 
   const filteredAssets = useMemo(() => {
     return assets.filter((asset) => {
@@ -129,29 +129,7 @@ export function MarketingAssetsScreen() {
 
       return matchesSearch && matchesVisibility && matchesType;
     });
-  }, [search, visibility, assetType]);
-
-  const filteredFolders = useMemo(() => {
-    if (search.trim().length === 0 && assetType === 'All Types') {
-      return folders;
-    }
-
-    return folders.filter((folder) =>
-      folder.name.toLowerCase().includes(search.toLowerCase()),
-    );
-  }, [search, assetType]);
-
-  const handleAssetAction = (
-    action: string,
-    asset: MarketingAsset,
-  ) => {
-    setActiveMenu(null);
-
-    Alert.alert(
-      action,
-      `${asset.name}\n\nConnect your marketing assets API to enable this action.`,
-    );
-  };
+  }, [assets, search, visibility, assetType]);
 
   const getAssetIcon = (type: AssetType) => {
     switch (type) {
@@ -191,62 +169,17 @@ export function MarketingAssetsScreen() {
               onFilterPress={() => setFiltersOpen(true)}
             />
             <Text className="mt-3 text-xs text-line">
-              {filteredFolders.length} folders · {filteredAssets.length} files
+              0 folders · {filteredAssets.length} files
             </Text>
           </View>
 
-          {/* Folders */}
-          {filteredFolders.length > 0 && (
-            <>
-              <View className="mb-3 mt-6 flex-row items-center justify-between">
-                <Text className="text-base font-semibold text-ink">
-                  Folders
-                </Text>
-
-                <Text className="text-xs text-line">
-                  {filteredFolders.length} folders
-                </Text>
-              </View>
-
-              <View className="gap-3">
-                {filteredFolders.map((folder) => (
-                  <Pressable
-                    key={folder.id}
-                    onPress={() =>
-                      Alert.alert(
-                        folder.name,
-                        'Connect your folder navigation to open its contents.',
-                      )
-                    }
-                    style={styles.folderCard}
-                  >
-                    <View className="h-11 w-11 items-center justify-center rounded-xl bg-canvas">
-                      <Folder
-                        color={colors.gold}
-                        size={22}
-                        strokeWidth={1.8}
-                      />
-                    </View>
-
-                    <View className="ml-3 flex-1">
-                      <Text className="text-sm font-semibold text-ink">
-                        {folder.name}
-                      </Text>
-
-                      <Text className="mt-1 text-xs text-line">
-                        {folder.files} files
-                      </Text>
-                    </View>
-
-                    <ArrowRight
-                      color={colors.line}
-                      size={18}
-                    />
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          )}
+          {!token ? (
+            <Text className="mt-6 text-sm text-danger">Sign in again to load marketing assets.</Text>
+          ) : isLoading && assets.length === 0 ? (
+            <Text className="mt-6 text-sm text-line">Loading marketing assets...</Text>
+          ) : isError && assets.length === 0 ? (
+            <Text className="mt-6 text-sm text-danger">{apiErrorMessage(error)}</Text>
+          ) : null}
 
           {/* Marketing Assets */}
           <View className="mb-3 mt-6 flex-row items-center justify-between">
@@ -313,6 +246,10 @@ export function MarketingAssetsScreen() {
                         </Text>
                       </View>
 
+                      {asset.fileUrl && asset.contentType.toLowerCase().startsWith('image/') ? (
+                        <PreviewImage source={{ uri: asset.fileUrl }} style={styles.previewImage} resizeMode="cover" />
+                      ) : (
+                      <>
                       <AssetIcon
                         color={
                           asset.type === 'Video'
@@ -326,31 +263,20 @@ export function MarketingAssetsScreen() {
                       <Text style={styles.assetTypeLabel}>
                         {asset.type.toUpperCase()}
                       </Text>
+                      </>
+                      )}
                     </View>
 
-                    {/* Asset Actions */}
                     <View className="mt-3 flex-row items-center gap-4">
-                      <Pressable
-                        onPress={() =>
-                          handleAssetAction('Preview', asset)
-                        }
-                        className="flex-row items-center gap-1"
-                      >
+                      <Pressable className="flex-row items-center gap-1">
                         <Eye color={colors.ink} size={16} />
-
                         <Text className="text-xs font-semibold text-ink">
                           View
                         </Text>
                       </Pressable>
 
-                      <Pressable
-                        onPress={() =>
-                          handleAssetAction('Download', asset)
-                        }
-                        className="flex-row items-center gap-1"
-                      >
+                      <Pressable className="flex-row items-center gap-1">
                         <Download color={colors.gold} size={16} />
-
                         <Text className="text-xs font-semibold text-gold">
                           Download
                         </Text>
@@ -358,30 +284,23 @@ export function MarketingAssetsScreen() {
                     </View>
                   </View>
 
-                  {/* More Menu */}
                   {activeMenu === asset.id && (
                     <View style={styles.moreMenu}>
                       <Pressable
-                        onPress={() =>
-                          handleAssetAction('Preview', asset)
-                        }
+                        onPress={() => setActiveMenu(null)}
                         className="flex-row items-center gap-2 px-3 py-3"
                       >
                         <Eye color={colors.ink} size={16} />
-
                         <Text className="text-sm text-ink">
                           View asset
                         </Text>
                       </Pressable>
 
                       <Pressable
-                        onPress={() =>
-                          handleAssetAction('Download', asset)
-                        }
+                        onPress={() => setActiveMenu(null)}
                         className="flex-row items-center gap-2 px-3 py-3"
                       >
                         <Download color={colors.ink} size={16} />
-
                         <Text className="text-sm text-ink">
                           Download
                         </Text>
@@ -394,8 +313,7 @@ export function MarketingAssetsScreen() {
           </View>
 
           {/* Empty State */}
-          {filteredAssets.length === 0 &&
-            filteredFolders.length === 0 && (
+          {token && !isLoading && !isError && filteredAssets.length === 0 && (
               <View className="mt-5 items-center rounded-2xl bg-surface px-5 py-10">
                 <FileText color={colors.line} size={38} />
 
@@ -411,7 +329,7 @@ export function MarketingAssetsScreen() {
         </ScrollView>
 
         {/* Footer Navigation */}
-        <FooterMenu current="Marketing" />
+        <FooterMenu current="MarketingAssets" />
         <FilterPopup
           visible={filtersOpen}
           title="Marketing filters"
@@ -498,6 +416,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '500',
     color: '#475569',
+  },
+
+  previewImage: {
+    width: '100%',
+    height: '100%',
   },
 
   assetTypeLabel: {
