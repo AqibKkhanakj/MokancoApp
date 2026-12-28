@@ -20,6 +20,8 @@ import {
   Video,
 } from 'lucide-react-native';
 
+import { AssetImageViewer } from '../../components/AssetImageViewer';
+import { useAssetActions } from '../../components/useAssetActions';
 import { FilterPopup } from '../../components/FilterPopup';
 import { PageHeading } from '../../components/PageHeading';
 import { FooterMenu } from '../../components/FooterMenu';
@@ -39,6 +41,7 @@ type MarketingAsset = {
   type: AssetType;
   visibility: 'General' | 'Specific To You';
   fileUrl: string;
+  fileName: string;
   contentType: string;
 };
 
@@ -53,7 +56,6 @@ const typeOptions = [
   'Post card',
   'Banners',
   'Logo',
-  'Video',
   'Other',
 ];
 
@@ -78,6 +80,11 @@ function assetType(asset: ApiAsset): AssetType {
   return 'Other';
 }
 
+function isImageAsset(asset: MarketingAsset) {
+  const file = `${asset.fileName} ${asset.fileUrl}`.toLowerCase();
+  return asset.contentType.toLowerCase().startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/.test(file);
+}
+
 function assetFromApi(asset: ApiAsset): MarketingAsset {
   return {
     id: asset.id,
@@ -85,6 +92,7 @@ function assetFromApi(asset: ApiAsset): MarketingAsset {
     type: assetType(asset),
     visibility: visibilityLabel(asset),
     fileUrl: asset.fileUrl,
+    fileName: asset.originalFileName || asset.name,
     contentType: asset.contentType,
   };
 }
@@ -96,6 +104,7 @@ export function MarketingAssetsScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const token = useAppSelector(state => state.auth.token);
+  const { viewer, downloadingId, viewAsset, saveAsset, closeViewer } = useAssetActions(token);
   const { data, isLoading, isError, error, refetch, isUninitialized } = useGetAssetsQuery('marketing_assets', {
     skip: !token,
     refetchOnMountOrArgChange: true,
@@ -109,7 +118,10 @@ export function MarketingAssetsScreen() {
     }, [token, isUninitialized, refetch]),
   );
 
-  const assets = useMemo(() => (data?.assets ?? []).map(assetFromApi), [data]);
+  const assets = useMemo(
+    () => (data?.assets ?? []).map(assetFromApi).filter(asset => asset.type !== 'Video'),
+    [data],
+  );
 
   const filteredAssets = useMemo(() => {
     return assets.filter((asset) => {
@@ -246,7 +258,7 @@ export function MarketingAssetsScreen() {
                         </Text>
                       </View>
 
-                      {asset.fileUrl && asset.contentType.toLowerCase().startsWith('image/') ? (
+                      {asset.fileUrl && isImageAsset(asset) ? (
                         <PreviewImage source={{ uri: asset.fileUrl }} style={styles.previewImage} resizeMode="cover" />
                       ) : (
                       <>
@@ -268,17 +280,42 @@ export function MarketingAssetsScreen() {
                     </View>
 
                     <View className="mt-3 flex-row items-center gap-4">
-                      <Pressable className="flex-row items-center gap-1">
-                        <Eye color={colors.ink} size={16} />
-                        <Text className="text-xs font-semibold text-ink">
-                          View
-                        </Text>
-                      </Pressable>
+                      {isImageAsset(asset) ? (
+                        <Pressable
+                          className="flex-row items-center gap-1"
+                          onPress={() =>
+                            viewAsset({
+                              id: asset.id,
+                              name: asset.name,
+                              fileUrl: asset.fileUrl,
+                              fileName: asset.fileName,
+                              image: true,
+                            })
+                          }
+                        >
+                          <Eye color={colors.ink} size={16} />
+                          <Text className="text-xs font-semibold text-ink">
+                            View
+                          </Text>
+                        </Pressable>
+                      ) : null}
 
-                      <Pressable className="flex-row items-center gap-1">
+                      <Pressable
+                        className="flex-row items-center gap-1"
+                        disabled={downloadingId === asset.id}
+                        onPress={() =>
+                          saveAsset({
+                            id: asset.id,
+                            name: asset.name,
+                            fileUrl: asset.fileUrl,
+                            fileName: asset.fileName,
+                            image: isImageAsset(asset),
+                          })
+                        }
+                      >
                         <Download color={colors.gold} size={16} />
                         <Text className="text-xs font-semibold text-gold">
-                          Download
+                          {downloadingId === asset.id ? 'Saving...' : 'Download'}
                         </Text>
                       </Pressable>
                     </View>
@@ -286,18 +323,38 @@ export function MarketingAssetsScreen() {
 
                   {activeMenu === asset.id && (
                     <View style={styles.moreMenu}>
-                      <Pressable
-                        onPress={() => setActiveMenu(null)}
-                        className="flex-row items-center gap-2 px-3 py-3"
-                      >
-                        <Eye color={colors.ink} size={16} />
-                        <Text className="text-sm text-ink">
-                          View asset
-                        </Text>
-                      </Pressable>
+                      {isImageAsset(asset) ? (
+                        <Pressable
+                          onPress={() => {
+                            setActiveMenu(null);
+                            viewAsset({
+                              id: asset.id,
+                              name: asset.name,
+                              fileUrl: asset.fileUrl,
+                              fileName: asset.fileName,
+                              image: true,
+                            });
+                          }}
+                          className="flex-row items-center gap-2 px-3 py-3"
+                        >
+                          <Eye color={colors.ink} size={16} />
+                          <Text className="text-sm text-ink">
+                            View asset
+                          </Text>
+                        </Pressable>
+                      ) : null}
 
                       <Pressable
-                        onPress={() => setActiveMenu(null)}
+                        onPress={() => {
+                          setActiveMenu(null);
+                          saveAsset({
+                            id: asset.id,
+                            name: asset.name,
+                            fileUrl: asset.fileUrl,
+                            fileName: asset.fileName,
+                            image: isImageAsset(asset),
+                          });
+                        }}
                         className="flex-row items-center gap-2 px-3 py-3"
                       >
                         <Download color={colors.ink} size={16} />
@@ -330,6 +387,13 @@ export function MarketingAssetsScreen() {
 
         {/* Footer Navigation */}
         <FooterMenu current="MarketingAssets" />
+        <AssetImageViewer
+          visible={Boolean(viewer)}
+          name={viewer?.name ?? ''}
+          fileUrl={viewer?.fileUrl ?? ''}
+          token={token}
+          onClose={closeViewer}
+        />
         <FilterPopup
           visible={filtersOpen}
           title="Marketing filters"

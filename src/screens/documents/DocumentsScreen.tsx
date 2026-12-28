@@ -19,6 +19,8 @@ import {
   Video,
 } from 'lucide-react-native';
 
+import { AssetImageViewer } from '../../components/AssetImageViewer';
+import { useAssetActions } from '../../components/useAssetActions';
 import { FilterPopup } from '../../components/FilterPopup';
 import { PageHeading } from '../../components/PageHeading';
 import { FooterMenu } from '../../components/FooterMenu';
@@ -36,6 +38,7 @@ type DocumentItem = {
   category: string;
   type: 'image' | 'video' | 'pdf';
   fileUrl: string;
+  fileName: string;
 };
 
 function visibilityLabel(asset: ApiAsset) {
@@ -67,6 +70,7 @@ function documentFromApi(asset: ApiAsset): DocumentItem {
     category: visibilityLabel(asset),
     type: documentKind(asset),
     fileUrl: asset.fileUrl,
+    fileName: asset.originalFileName || asset.name,
   };
 }
 
@@ -76,6 +80,7 @@ export function DocumentsScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const token = useAppSelector(state => state.auth.token);
+  const { viewer, downloadingId, viewAsset, saveAsset, closeViewer } = useAssetActions(token);
   const { data, isLoading, isError, error, refetch, isUninitialized } = useGetAssetsQuery('documents', {
     skip: !token,
     refetchOnMountOrArgChange: true,
@@ -89,7 +94,10 @@ export function DocumentsScreen() {
     }, [token, isUninitialized, refetch]),
   );
 
-  const documents = useMemo(() => (data?.assets ?? []).map(documentFromApi), [data]);
+  const documents = useMemo(
+    () => (data?.assets ?? []).map(documentFromApi).filter(document => document.type !== 'video'),
+    [data],
+  );
   const visibilityOptions = useMemo(() => {
     const labels = [...new Set(documents.map(document => document.category))];
     return ['All Visibility', ...labels];
@@ -245,17 +253,42 @@ export function DocumentsScreen() {
                   </View>
 
                   <View className="mt-3 flex-row items-center gap-4">
-                    <Pressable className="flex-row items-center gap-1">
-                      <Eye color={colors.ink} size={16} />
-                      <Text className="text-xs font-semibold text-ink">
-                        View
-                      </Text>
-                    </Pressable>
+                    {document.type === 'image' ? (
+                      <Pressable
+                        className="flex-row items-center gap-1"
+                        onPress={() =>
+                          viewAsset({
+                            id: document.id,
+                            name: document.name,
+                            fileUrl: document.fileUrl,
+                            fileName: document.fileName,
+                            image: true,
+                          })
+                        }
+                      >
+                        <Eye color={colors.ink} size={16} />
+                        <Text className="text-xs font-semibold text-ink">
+                          View
+                        </Text>
+                      </Pressable>
+                    ) : null}
 
-                    <Pressable className="flex-row items-center gap-1">
+                    <Pressable
+                      className="flex-row items-center gap-1"
+                      disabled={downloadingId === document.id}
+                      onPress={() =>
+                        saveAsset({
+                          id: document.id,
+                          name: document.name,
+                          fileUrl: document.fileUrl,
+                          fileName: document.fileName,
+                          image: document.type === 'image',
+                        })
+                      }
+                    >
                       <Download color={colors.gold} size={16} />
                       <Text className="text-xs font-semibold text-gold">
-                        Download
+                        {downloadingId === document.id ? 'Saving...' : 'Download'}
                       </Text>
                     </Pressable>
                   </View>
@@ -263,16 +296,36 @@ export function DocumentsScreen() {
 
                 {activeMenu === document.id && (
                   <View style={styles.moreMenu}>
-                    <Pressable
-                      onPress={() => setActiveMenu(null)}
-                      className="flex-row items-center gap-2 px-3 py-3"
-                    >
-                      <Eye color={colors.ink} size={16} />
-                      <Text className="text-sm text-ink">View document</Text>
-                    </Pressable>
+                    {document.type === 'image' ? (
+                      <Pressable
+                        onPress={() => {
+                          setActiveMenu(null);
+                          viewAsset({
+                            id: document.id,
+                            name: document.name,
+                            fileUrl: document.fileUrl,
+                            fileName: document.fileName,
+                            image: true,
+                          });
+                        }}
+                        className="flex-row items-center gap-2 px-3 py-3"
+                      >
+                        <Eye color={colors.ink} size={16} />
+                        <Text className="text-sm text-ink">View document</Text>
+                      </Pressable>
+                    ) : null}
 
                     <Pressable
-                      onPress={() => setActiveMenu(null)}
+                      onPress={() => {
+                        setActiveMenu(null);
+                        saveAsset({
+                          id: document.id,
+                          name: document.name,
+                          fileUrl: document.fileUrl,
+                          fileName: document.fileName,
+                          image: document.type === 'image',
+                        });
+                      }}
                       className="flex-row items-center gap-2 px-3 py-3"
                     >
                       <Download color={colors.ink} size={16} />
@@ -302,6 +355,13 @@ export function DocumentsScreen() {
 
         {/* Footer Navigation */}
         <FooterMenu current="Documents" />
+        <AssetImageViewer
+          visible={Boolean(viewer)}
+          name={viewer?.name ?? ''}
+          fileUrl={viewer?.fileUrl ?? ''}
+          token={token}
+          onClose={closeViewer}
+        />
         <FilterPopup
           visible={filtersOpen}
           title="Document filters"
