@@ -11,10 +11,12 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 
 import {
+  ChevronRight,
   Download,
   Eye,
   FileImage,
   FileText,
+  Folder,
   Image,
   MoreVertical,
   Video,
@@ -31,7 +33,12 @@ import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import { colors } from '../../theme/palette';
 import { useAppSelector } from '../../app/hooks';
 import { apiErrorMessage } from '../../services/api/errors';
-import { useGetAssetsQuery, type ApiAsset } from '../../services/api/assetsApi';
+import {
+  useGetMarketingAssetsQuery,
+  useGetMarketingFolderPathQuery,
+  useGetMarketingFoldersQuery,
+  type ApiAsset,
+} from '../../services/api/assetsApi';
 
 type AssetType = 'Post card' | 'Banners' | 'Logo' | 'Video' | 'Other';
 
@@ -103,25 +110,79 @@ export function MarketingAssetsScreen() {
   const [assetType, setAssetType] = useState('All Types');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [folderId, setFolderId] = useState<string | null>(null);
   const token = useAppSelector(state => state.auth.token);
   const { viewer, downloadingId, viewAsset, saveAsset, closeViewer } = useAssetActions(token);
-  const { data, isLoading, isError, error, refetch, isUninitialized } = useGetAssetsQuery('marketing_assets', {
+  const {
+    data: assetsData,
+    isLoading: assetsLoading,
+    isError: assetsError,
+    error: assetsQueryError,
+    refetch: refetchAssets,
+    isUninitialized: assetsUninitialized,
+  } = useGetMarketingAssetsQuery(folderId, {
     skip: !token,
     refetchOnMountOrArgChange: true,
   });
+  const {
+    data: foldersData,
+    isLoading: foldersLoading,
+    isError: foldersError,
+    error: foldersQueryError,
+    refetch: refetchFolders,
+    isUninitialized: foldersUninitialized,
+  } = useGetMarketingFoldersQuery(folderId, {
+    skip: !token,
+    refetchOnMountOrArgChange: true,
+  });
+  const { data: pathData, refetch: refetchPath, isUninitialized: pathUninitialized } =
+    useGetMarketingFolderPathQuery(folderId ?? '', {
+      skip: !token || !folderId,
+    });
 
   useFocusEffect(
     useCallback(() => {
-      if (token && !isUninitialized) {
-        refetch();
+      if (!token) {
+        return;
       }
-    }, [token, isUninitialized, refetch]),
+      if (!assetsUninitialized) {
+        refetchAssets();
+      }
+      if (!foldersUninitialized) {
+        refetchFolders();
+      }
+      if (folderId && !pathUninitialized) {
+        refetchPath();
+      }
+    }, [
+      token,
+      folderId,
+      assetsUninitialized,
+      foldersUninitialized,
+      pathUninitialized,
+      refetchAssets,
+      refetchFolders,
+      refetchPath,
+    ]),
   );
 
   const assets = useMemo(
-    () => (data?.assets ?? []).map(assetFromApi).filter(asset => asset.type !== 'Video'),
-    [data],
+    () => (assetsData?.assets ?? []).map(assetFromApi).filter(asset => asset.type !== 'Video'),
+    [assetsData],
   );
+  const folders = useMemo(() => foldersData?.folders ?? [], [foldersData]);
+  const path = pathData?.folders ?? [];
+  const isLoading = assetsLoading || foldersLoading;
+  const isError = assetsError || foldersError;
+  const error = assetsQueryError ?? foldersQueryError;
+
+  const filteredFolders = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (!needle) {
+      return folders;
+    }
+    return folders.filter(folder => folder.name.toLowerCase().includes(needle));
+  }, [folders, search]);
 
   const filteredAssets = useMemo(() => {
     return assets.filter((asset) => {
@@ -181,16 +242,68 @@ export function MarketingAssetsScreen() {
               onFilterPress={() => setFiltersOpen(true)}
             />
             <Text className="mt-3 text-xs text-line">
-              0 folders · {filteredAssets.length} files
+              {filteredFolders.length} folders · {filteredAssets.length} files
             </Text>
           </View>
 
+          {folderId ? (
+            <View style={styles.crumbRow}>
+              <Pressable
+                onPress={() => {
+                  setFolderId(null);
+                  setActiveMenu(null);
+                }}
+              >
+                <Text style={styles.crumbLink}>Marketing Assets</Text>
+              </Pressable>
+              {path.map(folder => (
+                <View key={folder.id} style={styles.crumbItem}>
+                  <ChevronRight color={colors.line} size={14} />
+                  <Pressable
+                    onPress={() => {
+                      setFolderId(folder.id);
+                      setActiveMenu(null);
+                    }}
+                  >
+                    <Text
+                      style={folder.id === folderId ? styles.crumbCurrent : styles.crumbLink}
+                      numberOfLines={1}
+                    >
+                      {folder.name}
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
           {!token ? (
             <Text className="mt-6 text-sm text-danger">Sign in again to load marketing assets.</Text>
-          ) : isLoading && assets.length === 0 ? (
+          ) : isLoading && assets.length === 0 && folders.length === 0 ? (
             <Text className="mt-6 text-sm text-line">Loading marketing assets...</Text>
-          ) : isError && assets.length === 0 ? (
+          ) : isError && assets.length === 0 && folders.length === 0 ? (
             <Text className="mt-6 text-sm text-danger">{apiErrorMessage(error)}</Text>
+          ) : null}
+
+          {filteredFolders.length > 0 ? (
+            <View className="mt-6 gap-3">
+              {filteredFolders.map(folder => (
+                <Pressable
+                  key={folder.id}
+                  style={styles.folderCard}
+                  onPress={() => {
+                    setFolderId(folder.id);
+                    setActiveMenu(null);
+                  }}
+                >
+                  <Folder color={colors.gold} size={22} strokeWidth={1.7} />
+                  <Text numberOfLines={1} style={styles.folderName}>
+                    {folder.name}
+                  </Text>
+                  <ChevronRight color={colors.line} size={18} />
+                </Pressable>
+              ))}
+            </View>
           ) : null}
 
           {/* Marketing Assets */}
@@ -370,16 +483,16 @@ export function MarketingAssetsScreen() {
           </View>
 
           {/* Empty State */}
-          {token && !isLoading && !isError && filteredAssets.length === 0 && (
+          {token && !isLoading && !isError && filteredAssets.length === 0 && filteredFolders.length === 0 && (
               <View className="mt-5 items-center rounded-2xl bg-surface px-5 py-10">
                 <FileText color={colors.line} size={38} />
 
                 <Text className="mt-3 text-base font-semibold text-ink">
-                  No marketing assets found
+                  {folderId ? 'This folder is empty' : 'No marketing assets found'}
                 </Text>
 
                 <Text className="mt-1 text-center text-sm text-line">
-                  Try changing your search or filters.
+                  {folderId ? 'Open another folder or go back.' : 'Try changing your search or filters.'}
                 </Text>
               </View>
             )}
@@ -440,6 +553,41 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
+    gap: 10,
+  },
+
+  folderName: {
+    flex: 1,
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  crumbRow: {
+    marginTop: 14,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 4,
+  },
+
+  crumbItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: '100%',
+  },
+
+  crumbLink: {
+    color: colors.gold,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  crumbCurrent: {
+    color: colors.ink,
+    fontSize: 12,
+    fontWeight: '600',
   },
 
   assetCard: {

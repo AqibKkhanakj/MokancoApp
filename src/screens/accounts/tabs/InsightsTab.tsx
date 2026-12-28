@@ -121,7 +121,9 @@ export const InsightsTab = ({ invoices, totals }: Props) => {
         title="Recent invoices"
         subtitle="Your latest invoice activity"
       >
-        {invoices.slice(0, 3).map(invoice => (
+        {invoices.length === 0 ? (
+          <Text style={localStyles.vendor}>No invoices yet</Text>
+        ) : invoices.slice(0, 3).map(invoice => (
           <View key={invoice.id} style={localStyles.recentRow}>
             <View style={localStyles.recentInfo}>
               <Text style={localStyles.invoiceNumber}>{invoice.number}</Text>

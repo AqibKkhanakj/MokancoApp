@@ -1,15 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   ScrollView,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { FooterMenu } from '../../components/FooterMenu';
 import { PageHeading } from '../../components/PageHeading';
 import { Screen } from '../../components/Screen';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
+import { useAppSelector } from '../../app/hooks';
+import { apiErrorMessage } from '../../services/api/errors';
+import { useGetInvoicesQuery, type ApiInvoice } from '../../services/api/invoicesApi';
 import { TabBar } from './components/TabBar';
 
 import { InsightsTab } from './tabs/InsightsTab';
@@ -17,13 +22,44 @@ import { InvoicesTab } from './tabs/InvoicesTab';
 import { ReportsTab } from './tabs/ReportsTab';
 
 import { Invoice, TabKey } from './types';
-import { SAMPLE_INVOICES } from './constants';
 import { money } from './utils';
+import { colors } from './styles';
+
+function invoiceFromApi(invoice: ApiInvoice): Invoice {
+  return {
+    id: invoice.id,
+    number: invoice.invoiceNumber,
+    vendor: invoice.locationName,
+    issuedAt: invoice.invoiceDate,
+    dueAt: invoice.dueDate,
+    total: invoice.total,
+    paid: invoice.amountPaid,
+  };
+}
 
 export const AccountsScreen = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('Insights');
+  const token = useAppSelector(state => state.auth.token);
+  const { data, isLoading, isError, error, refetch, isUninitialized } = useGetInvoicesQuery(undefined, {
+    skip: !token,
+    refetchOnMountOrArgChange: true,
+  });
 
-  const [invoices, setInvoices] = useState<Invoice[]>(SAMPLE_INVOICES);
+  useFocusEffect(
+    useCallback(() => {
+      if (token && !isUninitialized) {
+        refetch();
+      }
+    }, [token, isUninitialized, refetch]),
+  );
+
+  const invoices = useMemo(
+    () =>
+      (data?.invoices ?? [])
+        .map(invoiceFromApi)
+        .sort((left, right) => new Date(right.issuedAt).getTime() - new Date(left.issuedAt).getTime()),
+    [data],
+  );
 
   const totals = useMemo(() => {
     const total = invoices.reduce(
@@ -101,6 +137,16 @@ export const AccountsScreen = () => {
   };
 
   const renderTab = () => {
+    if (!token) {
+      return <Text style={styles.messageError}>Sign in again to load invoices.</Text>;
+    }
+    if (isLoading && invoices.length === 0) {
+      return <Text style={styles.message}>Loading invoices...</Text>;
+    }
+    if (isError && invoices.length === 0) {
+      return <Text style={styles.messageError}>{apiErrorMessage(error)}</Text>;
+    }
+
     switch (activeTab) {
       case 'Insights':
         return <InsightsTab invoices={invoices} totals={totals} />;
@@ -153,5 +199,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 24,
+  },
+  message: {
+    marginTop: 24,
+    fontSize: 14,
+    color: colors.muted,
+  },
+  messageError: {
+    marginTop: 24,
+    fontSize: 14,
+    color: colors.danger,
   },
 });

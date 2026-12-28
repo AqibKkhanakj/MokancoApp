@@ -13,10 +13,18 @@ export type ApiAsset = {
   visibility: string;
   locationIds: string[];
   type: string;
+  folderId: string | null;
   uploadedBy: string;
   createdAt: string;
   updatedAt: string;
   isDeleted: boolean;
+};
+
+export type ApiFolder = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  containsVideo: boolean;
 };
 
 function text(value: unknown) {
@@ -63,6 +71,7 @@ function asAsset(value: unknown): ApiAsset | null {
     visibility: text(record.visibility),
     locationIds,
     type: text(record.type),
+    folderId: stringId(record.folderId) || null,
     uploadedBy: text(record.uploadedBy),
     createdAt: text(record.createdAt),
     updatedAt: text(record.updatedAt),
@@ -107,6 +116,49 @@ export function assetsFromResponse(response: unknown) {
   return { assets };
 }
 
+function asFolder(value: unknown): ApiFolder | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  const id = stringId(record.id) || stringId(record._id);
+  const name = text(record.name);
+  if (!id || !name) {
+    return null;
+  }
+  return {
+    id,
+    name,
+    parentId: stringId(record.parentId) || null,
+    containsVideo: record.containsVideo === true,
+  };
+}
+
+function namedList(response: unknown, key: string): unknown[] {
+  if (Array.isArray(response)) {
+    return response;
+  }
+  if (!response || typeof response !== 'object') {
+    return [];
+  }
+  const record = response as Record<string, unknown>;
+  if (Array.isArray(record[key])) {
+    return record[key] as unknown[];
+  }
+  const nested = record.data;
+  if (nested && typeof nested === 'object') {
+    return namedList(nested, key);
+  }
+  return [];
+}
+
+export function foldersFromResponse(response: unknown, key = 'folders') {
+  const folders = namedList(response, key)
+    .map(asFolder)
+    .filter((item): item is ApiFolder => item !== null);
+  return { folders };
+}
+
 export const assetsApi = baseApi.injectEndpoints({
   endpoints: builder => ({
     getAssets: builder.query<{ assets: ApiAsset[] }, AssetCategory>({
@@ -114,7 +166,33 @@ export const assetsApi = baseApi.injectEndpoints({
       transformResponse: assetsFromResponse,
       providesTags: ['Document'],
     }),
+    getMarketingAssets: builder.query<{ assets: ApiAsset[] }, string | null>({
+      query: folderId =>
+        folderId
+          ? `/marketing-assets?folderId=${encodeURIComponent(folderId)}`
+          : '/marketing-assets',
+      transformResponse: assetsFromResponse,
+      providesTags: ['Document'],
+    }),
+    getMarketingFolders: builder.query<{ folders: ApiFolder[] }, string | null>({
+      query: parentId =>
+        parentId
+          ? `/marketing-assets/folders?parentId=${encodeURIComponent(parentId)}`
+          : '/marketing-assets/folders',
+      transformResponse: (response: unknown) => foldersFromResponse(response),
+      providesTags: ['Document'],
+    }),
+    getMarketingFolderPath: builder.query<{ folders: ApiFolder[] }, string>({
+      query: folderId => `/marketing-assets/folders/${encodeURIComponent(folderId)}/path`,
+      transformResponse: response => foldersFromResponse(response, 'path'),
+      providesTags: ['Document'],
+    }),
   }),
 });
 
-export const { useGetAssetsQuery } = assetsApi;
+export const {
+  useGetAssetsQuery,
+  useGetMarketingAssetsQuery,
+  useGetMarketingFoldersQuery,
+  useGetMarketingFolderPathQuery,
+} = assetsApi;
