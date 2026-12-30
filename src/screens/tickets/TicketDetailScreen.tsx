@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MessageCircle } from 'lucide-react-native';
 import { AppButton } from '../../components/AppButton';
@@ -21,9 +22,21 @@ type TicketDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'Ticke
 export function TicketDetailScreen({ navigation, route }: TicketDetailScreenProps) {
   const token = useAppSelector(state => state.auth.token);
   const skipFetch = !token || route.params.id.startsWith('TK-');
-  const { data, isLoading, isError, error } = useGetTicketQuery(route.params.id, { skip: skipFetch });
+  const { data, isLoading, isError, error, refetch, isUninitialized } = useGetTicketQuery(route.params.id, {
+    skip: skipFetch,
+    refetchOnMountOrArgChange: true,
+  });
   const fetched = data?.ticket ? ticketFromApi(data.ticket) : undefined;
   const ticket = fetched ?? route.params.ticket ?? findTicket(route.params.id);
+  const chatLocked = !ticket || ticket.assignee === 'Unassigned' || ticket.status === 'Completed';
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!skipFetch && !isUninitialized) {
+        refetch();
+      }
+    }, [skipFetch, isUninitialized, refetch]),
+  );
   const [chatOpen, setChatOpen] = useState(false);
 
   return (
@@ -104,9 +117,15 @@ export function TicketDetailScreen({ navigation, route }: TicketDetailScreenProp
                 <AppButton
                   title="Chat"
                   onPress={() => setChatOpen(true)}
+                  disabled={chatLocked}
                   className="mt-4 w-full"
                   icon={<MessageCircle color={colors.surface} size={16} strokeWidth={1.75} />}
                 />
+                {ticket.assignee === 'Unassigned' ? (
+                  <Text className="mt-2 text-center text-xs text-line">
+                    Chat opens after this ticket is assigned.
+                  </Text>
+                ) : null}
               </View>
             ) : (
               <Text className="mt-6 text-sm text-line">This ticket could not be found.</Text>
@@ -118,8 +137,9 @@ export function TicketDetailScreen({ navigation, route }: TicketDetailScreenProp
           <TicketChat
             visible={chatOpen}
             ticketId={ticket.id}
+            recordId={ticket.recordId || route.params.id}
             title={ticket.title}
-            closed={ticket.status === 'Completed'}
+            closed={ticket.status === 'Completed' || ticket.assignee === 'Unassigned'}
             onClose={() => setChatOpen(false)}
           />
         ) : null}

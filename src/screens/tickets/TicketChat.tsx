@@ -11,35 +11,66 @@ import {
   View,
 } from 'react-native';
 import { Send, X } from 'lucide-react-native';
+import { useSendMessageMutation } from '../../services/api/messagesApi';
 import { colors } from '../../theme/palette';
-import { messagesFor, sendMessage, type ChatMessage } from './ticketChat';
+
+type ChatMessage = {
+  id: string;
+  from: 'partner' | 'support';
+  text: string;
+  at: string;
+};
 
 type TicketChatProps = {
   visible: boolean;
   ticketId: string;
+  recordId: string;
   title: string;
   closed?: boolean;
   onClose: () => void;
 };
 
-export function TicketChat({ visible, ticketId, title, closed = false, onClose }: TicketChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => messagesFor(ticketId, title));
+const threads = new Map<string, ChatMessage[]>();
+
+export function TicketChat({
+  visible,
+  ticketId,
+  recordId,
+  title,
+  closed = false,
+  onClose,
+}: TicketChatProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [...(threads.get(ticketId) ?? [])]);
   const [draft, setDraft] = useState('');
+  const [postMessage, { isLoading: sending }] = useSendMessageMutation();
 
   useEffect(() => {
     if (!visible) {
       return;
     }
-    setMessages(messagesFor(ticketId, title));
+    setMessages([...(threads.get(ticketId) ?? [])]);
   }, [visible, ticketId, title]);
 
-  const send = () => {
+  const send = async () => {
     const text = draft.trim();
-    if (closed || !text) {
+    if (closed || sending || !text || !recordId) {
+      return;
+    }
+    try {
+      await postMessage({ ticketId: recordId, text_message: text }).unwrap();
+    } catch {
       return;
     }
     setDraft('');
-    setMessages(sendMessage(ticketId, text));
+    const thread = threads.get(ticketId) ?? [];
+    thread.push({
+      id: `${ticketId}-${Date.now()}`,
+      from: 'partner',
+      text,
+      at: 'Just now',
+    });
+    threads.set(ticketId, thread);
+    setMessages([...thread]);
   };
 
   return (
@@ -78,21 +109,25 @@ export function TicketChat({ visible, ticketId, title, closed = false, onClose }
             <TextInput
               className="h-11 flex-1 rounded-xl px-3 text-sm text-ink"
               style={styles.input}
-              placeholder={closed ? 'This ticket is completed' : 'Write about this ticket'}
+              placeholder={closed ? 'Chat is not available' : 'Write about this ticket'}
               placeholderTextColor={colors.line}
               value={draft}
-              editable={!closed}
+              editable={!closed && !sending}
               onChangeText={setDraft}
-              onSubmitEditing={send}
+              onSubmitEditing={() => {
+                send().catch(() => undefined);
+              }}
               returnKeyType="send"
             />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send message"
-              accessibilityState={{ disabled: closed }}
-              disabled={closed}
+              accessibilityState={{ disabled: closed || sending }}
+              disabled={closed || sending}
               className="h-11 w-11 items-center justify-center rounded-xl bg-gold"
-              onPress={send}
+              onPress={() => {
+                send().catch(() => undefined);
+              }}
             >
               <Send color={colors.surface} size={16} strokeWidth={2} />
             </Pressable>
@@ -109,7 +144,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(46, 46, 42, 0.45)',
   },
   sheet: {

@@ -60,16 +60,31 @@ function asTicket(value: unknown): ApiTicket | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
-  const record = value as Partial<ApiTicket> & { _id?: unknown; ticketCode?: unknown };
+  const record = value as Partial<ApiTicket> & {
+    _id?: unknown;
+    ticketCode?: unknown;
+    assigneeName?: unknown;
+    dueDate?: unknown;
+  };
   const id = stringId(record.id) || stringId(record._id);
   const ticketId = stringId(record.ticketId) || stringId(record.ticketCode) || id;
   if (!id && !ticketId) {
     return null;
   }
+  const assignedToName =
+    (typeof record.assignedToName === 'string' && record.assignedToName) ||
+    (typeof record.assigneeName === 'string' && record.assigneeName) ||
+    null;
+  const deadline =
+    (typeof record.deadline === 'string' && record.deadline) ||
+    (typeof record.dueDate === 'string' && record.dueDate) ||
+    null;
   return {
     ...(record as ApiTicket),
     id: id || ticketId,
     ticketId,
+    assignedToName,
+    deadline,
   };
 }
 
@@ -78,11 +93,16 @@ function ticketFromPayload(response: unknown): ApiTicket | null {
     return null;
   }
   const record = response as { ticket?: unknown; data?: unknown };
-  const nested = record.ticket ?? record.data;
-  if (nested && typeof nested === 'object') {
-    return asTicket(nested) ?? asTicket(response);
-  }
-  return asTicket(response);
+  const nestedData =
+    record.data && typeof record.data === 'object' && !Array.isArray(record.data)
+      ? (record.data as { ticket?: unknown })
+      : null;
+  return (
+    asTicket(record.ticket) ??
+    asTicket(nestedData?.ticket) ??
+    asTicket(record.data) ??
+    asTicket(response)
+  );
 }
 
 function ticketFromResponse(response: unknown) {
@@ -142,7 +162,13 @@ function ticketsFromResponse(response: unknown) {
     response && typeof response === 'object' && !Array.isArray(response)
       ? (response as { tickets?: unknown; data?: unknown })
       : {};
-  const list = Array.isArray(response) ? response : record.tickets ?? record.data;
+  const nestedData =
+    record.data && typeof record.data === 'object' && !Array.isArray(record.data)
+      ? (record.data as { tickets?: unknown })
+      : null;
+  const list = Array.isArray(response)
+    ? response
+    : record.tickets ?? nestedData?.tickets ?? record.data;
   const tickets = Array.isArray(list)
     ? list.map(asTicket).filter((item): item is ApiTicket => Boolean(item))
     : [];

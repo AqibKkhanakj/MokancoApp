@@ -5,6 +5,7 @@ import { assetsApi } from '../services/api/assetsApi';
 import { authApi } from '../services/api/authApi';
 import { baseApi } from '../services/api/baseApi';
 import { invoicesApi } from '../services/api/invoicesApi';
+import { messagesApi } from '../services/api/messagesApi';
 import { notificationsApi } from '../services/api/notificationsApi';
 import { ticketsApi } from '../services/api/ticketsApi';
 
@@ -20,6 +21,7 @@ export const store = configureStore({
 void authApi;
 void notificationsApi;
 void ticketsApi;
+void messagesApi;
 void assetsApi;
 void invoicesApi;
 
