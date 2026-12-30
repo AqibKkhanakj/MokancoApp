@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -9,17 +9,14 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { Send, X } from 'lucide-react-native';
-import { useSendMessageMutation } from '../../services/api/messagesApi';
+import { useAppSelector } from '../../app/hooks';
+import { apiErrorMessage } from '../../services/api/errors';
+import { useGetMessagesQuery, useSendMessageMutation } from '../../services/api/messagesApi';
+import { getTicketSocket, joinTicketRoom } from '../../services/socket/ticketSocket';
 import { colors } from '../../theme/palette';
-
-type ChatMessage = {
-  id: string;
-  from: 'partner' | 'support';
-  text: string;
-  at: string;
-};
 
 type TicketChatProps = {
   visible: boolean;
@@ -30,7 +27,16 @@ type TicketChatProps = {
   onClose: () => void;
 };
 
-const threads = new Map<string, ChatMessage[]>();
+function when(value: string) {
+  if (!value) {
+    return '';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleString();
+}
 
 export function TicketChat({
   visible,
@@ -40,16 +46,49 @@ export function TicketChat({
   closed = false,
   onClose,
 }: TicketChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [...(threads.get(ticketId) ?? [])]);
+  const token = useAppSelector(state => state.auth.token);
+  const userId = useAppSelector(state => state.auth.user?.id ?? '');
   const [draft, setDraft] = useState('');
+  const threadRef = useRef<ScrollViewInstance>(null);
+  const skip = !visible || !token || !recordId;
+  const { data, isLoading, isError, error, refetch } = useGetMessagesQuery(recordId, {
+    skip,
+    refetchOnMountOrArgChange: true,
+    pollingInterval: skip ? 0 : 3000,
+  });
   const [postMessage, { isLoading: sending }] = useSendMessageMutation();
+  const messages = data?.messages ?? [];
+  const lastMessageId = messages[messages.length - 1]?.id ?? '';
+
+  useEffect(() => {
+    if (skip || !token) {
+      return;
+    }
+    const leave = joinTicketRoom(token, recordId);
+    const socket = getTicketSocket(token);
+    const onNewMessage = (payload: { ticketId?: unknown }) => {
+      if (String(payload?.ticketId ?? '') === recordId) {
+        refetch();
+      }
+    };
+    socket?.on('message:new', onNewMessage);
+    return () => {
+      socket?.off('message:new', onNewMessage);
+      leave();
+    };
+  }, [skip, token, recordId, refetch]);
+
+  const scrollToLatest = () => {
+    threadRef.current?.scrollToEnd({ animated: true });
+  };
 
   useEffect(() => {
     if (!visible) {
       return;
     }
-    setMessages([...(threads.get(ticketId) ?? [])]);
-  }, [visible, ticketId, title]);
+    const timer = setTimeout(scrollToLatest, 50);
+    return () => clearTimeout(timer);
+  }, [visible, messages.length, lastMessageId]);
 
   const send = async () => {
     const text = draft.trim();
@@ -62,15 +101,6 @@ export function TicketChat({
       return;
     }
     setDraft('');
-    const thread = threads.get(ticketId) ?? [];
-    thread.push({
-      id: `${ticketId}-${Date.now()}`,
-      from: 'partner',
-      text,
-      at: 'Just now',
-    });
-    threads.set(ticketId, thread);
-    setMessages([...thread]);
   };
 
   return (
@@ -93,16 +123,34 @@ export function TicketChat({
             </Pressable>
           </View>
 
-          <ScrollView style={styles.thread} contentContainerStyle={styles.threadContent}>
-            {messages.map(message => {
-              const mine = message.from === 'partner';
-              return (
-                <View key={message.id} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-                  <Text className={`text-sm leading-5 ${mine ? 'text-surface' : 'text-ink'}`}>{message.text}</Text>
-                  <Text className={`mt-1 text-[10px] ${mine ? 'text-canvas' : 'text-line'}`}>{message.at}</Text>
-                </View>
-              );
-            })}
+          <ScrollView
+            ref={threadRef}
+            style={styles.thread}
+            contentContainerStyle={styles.threadContent}
+            onContentSizeChange={scrollToLatest}
+          >
+            {isLoading ? (
+              <Text className="text-sm text-line">Loading messages...</Text>
+            ) : isError ? (
+              <Text className="text-sm text-danger">{apiErrorMessage(error)}</Text>
+            ) : (
+              messages.map(message => {
+                const mine = Boolean(userId) && message.senderId === userId;
+                return (
+                  <View key={message.id} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+                    {!mine && message.senderName ? (
+                      <Text className="mb-1 text-[10px] font-semibold text-line">{message.senderName}</Text>
+                    ) : null}
+                    <Text className={`text-sm leading-5 ${mine ? 'text-surface' : 'text-ink'}`}>
+                      {message.text_message || message.text}
+                    </Text>
+                    <Text className={`mt-1 text-[10px] ${mine ? 'text-canvas' : 'text-line'}`}>
+                      {when(message.createdAt)}
+                    </Text>
+                  </View>
+                );
+              })
+            )}
           </ScrollView>
 
           <View className="mt-3 flex-row items-center gap-2" style={closed ? styles.locked : undefined}>
